@@ -123,11 +123,11 @@ test('EMU3000：站名頁有時鐘，車速頁沒有；誤點才出現延誤頁'
     return [Math.min(...xs), Math.max(...xs)];
   };
   assert.ok(colors(s.paint('run', '桃園', '下一站'), 248, 288, 0, 12).length);
-  // 下一站直接換字，本站和車速從右邊捲進來
+  // 本站、下一站、車速直接換字；長句從右邊捲進來
   const text = (kind, zh, label, pt) => colors(s.paint(kind, zh, label, pt), 66, 246, 0, 32).length;
   assert.ok(text('run', '桃園', '下一站', 0) && text('run', '桃園', '下一站（英文）', 0));
-  assert.equal(text('stop', '桃園', '本站', 0), 0);
-  assert.equal(text('run', '桃園', '車速', 0), 0);
+  assert.ok(text('stop', '桃園', '本站', 0) && text('run', '桃園', '車速', 0) && text('run', '桃園', '車速（英文）', 0));
+  assert.equal(text('run', '桃園', '列車資訊與停靠站', 0), 0);
   // 停好之後，車速在主文字區正中央
   for (const label of ['車速', '車速（英文）']) {
     const [a, b] = dots(s.paint('run', '桃園', label, 4000), 66, 288, 0, 32);

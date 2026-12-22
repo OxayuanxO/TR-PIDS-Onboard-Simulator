@@ -58,11 +58,8 @@ function clock(m, ctx, at) {
   m.text(f, min, 272, 0, WHITE);
 }
 
-/** 從右邊捲進來，到定點停住 */
-const slide = (ctx, pt, rest, right) => Math.max(rest, right - Math.floor((pt / 1000) * SPEED * ctx.cfg.scroll));
-
-/** 短句停住，右上角留時鐘；太長的站名改用捲動，時鐘還在。direct 是直接換字，不捲進來 */
-function still(ctx, text, { direct = false, ...meta }) {
+/** 短句直接換字，右上角留時鐘；太長的站名改用捲動，時鐘還在 */
+function still(ctx, text, meta) {
   const f = main(ctx);
   if (X0 + measure(f, text) > CLOCK) return scroll(ctx, text, meta, CLOCK);
   return {
@@ -70,7 +67,7 @@ function still(ctx, text, { direct = false, ...meta }) {
     ...meta,
     draw(m, c, pt, at) {
       m.clip(X0, 0, CLOCK, 32);
-      m.text(f, text, direct ? X0 : slide(c, pt, X0, CLOCK), 5, WHITE);
+      m.text(f, text, X0, 5, WHITE);
       m.noClip();
       clock(m, c, at);
     },
@@ -90,10 +87,10 @@ function scroll(ctx, text, meta, right = W) {
   };
 }
 
-/** 車速：捲進來停在正中央，沒有時鐘。數字用表定平均再乘上起停的比例，每隔幾秒小幅變動 */
+/** 車速：直接換上，在正中央，沒有時鐘。數字用表定平均再乘上起停的比例，每隔幾秒小幅變動 */
 function speed(ctx) {
   if (!ctx.kmh) return [];
-  const note = '版面和字樣都是實車畫面，怎麼換上來沒有拍到。數字由表定時刻推估。';
+  const note = '版面和字樣都是實車畫面。數字由表定時刻推估。';
   const f = main(ctx);
   const page = (label, words, gap) => ({
     label,
@@ -103,7 +100,7 @@ function speed(ctx) {
     draw(m, c, pt, at) {
       const list = [...words, `${c.kmh + [0, 1, 1, 2, 1, 0, -1, -1][Math.floor(at / 2500) % 8]}km/h`];
       const width = list.reduce((n, t) => n + measure(f, t) + gap, -gap);
-      let x = slide(c, pt, X0 + Math.floor((W - X0 - width) / 2), W);
+      let x = X0 + Math.floor((W - X0 - width) / 2);
       m.clip(X0, 0, W, 32);
       for (const t of list) x = m.text(f, t, x, 5, WHITE) + gap;
       m.noClip();
@@ -123,8 +120,8 @@ function plan(ctx) {
     still(ctx, `This Stop: ${n.en}`, { label: '本站（英文）', ev: 'A' }),
   ];
   const next = [
-    still(ctx, `下一站：${n.zh}`, { label: '下一站', ev: 'A', direct: true }),
-    still(ctx, `Next: ${n.en}`, { label: '下一站（英文）', ev: 'A', direct: true }),
+    still(ctx, `下一站：${n.zh}`, { label: '下一站', ev: 'A' }),
+    still(ctx, `Next: ${n.en}`, { label: '下一站（英文）', ev: 'A' }),
   ];
   const arrival = scroll(
     ctx,
