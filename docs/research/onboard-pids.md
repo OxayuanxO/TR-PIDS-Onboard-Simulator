@@ -127,6 +127,7 @@ B 停站中   南靖   ←←   水上   ←   嘉義(紅)               上：�
 
 - 到站：`本站：鳳山車站 / This Stop: Fengshan Station`，右端紅框車廂號 `8`（A）。
 - 發車前跑馬燈：`…1222次區間車開往基隆，即將在本站新竹站發車。`（A）
+- 停站跑馬燈和 PP 自強同一種句型：`…歡迎您的光臨，本列車是1317次，開往…`、`…是4017次，經由宜蘭線開往樹林站…`、`…ound for Hsinchu station, type …`、`…l, we will stop at every stati…`（A，TXjxMTBMBwM、E72gIhdAmdY）。
 - 面板旁有綠色開門側指示燈，另有紅色故障燈（A）。
 - 行駛中的單箭頭是**紅色**，在 16 點寬的格子裡循環捲動，捲出去的部分從另一頭回來；雙箭頭是靜止的綠色（A，3tULGC6qkZA）。停站版面的箭頭全是綠色、靜止（A，Z5yTDyxfdtI）。
 
@@ -160,7 +161,7 @@ VPIS 是天花板 LCD，每節 4 面，兩段各 2 台（B）。量測比例如�
 | 開門側 | 左右各一個黃框 `本側開門 / Exit this side`，中間是車門開啟動畫，門後站著台鐵的熊 | A |
 | 本站 | `本站:大甲 / This Stop:Dajia`，右側大字時鐘 `15:10` | A |
 | 終點到達 | `終點站到了：花蓮`，下排橘色英文跑馬燈 | A（2020–21 年版） |
-| 轉乘 | 來源對顏色說法不一：橘色或紅色 | B |
+| 轉乘 | 上排中文、下排英文一起往左捲，朱紅色，右側保留時鐘：`…。`／`…t Line, please transfe…`　`15:17` | A（2022-02，EPWFilt1qXU，接近彰化時） |
 
 - 開門側指示燈改為**門楣下方單一綠色長條燈**（A）。
 - 接近下一站時，中間站名閃爍、單箭頭保留、指示燈亮起（A，lxRvgAvLoxM、gMfDRpjMaQo）。
@@ -285,8 +286,8 @@ VPIS 是天花板 LCD，每節 4 面，兩段各 2 台（B）。量測比例如�
 |---|---|---|
 | `對號座`／`RESERVED` | 其他車廂 | A |
 | `自由座` | 直達車 9 車，其餘 9–11 車，依官方備註 | 中文 A（117 次 9 車，-viqlY8r-d4）；英文沒看過（C） |
-| `商務艙` | 6 車 | 條目 B；385 次 6 車的**車外**側牆顯示 `商務艙｜自強號 385／經山線往台東`（A）。車內的框過曝，看不清字 |
-| `多功能` | 3、7 車 | 條目 B，沒有找到近照。英文 C |
+| `商務艙`／`BUSINESS` | 6 車 | A（123 次，wvdKbGm_XpY） |
+| `多功能`／`MULTI`＋`FUNCTION`（兩行，靠左） | 3、7 車 | A（438 次 3 車，lJBbsjPzjbc）；7 車照條目 B |
 
 - 條目原文說最左側「以白底黑字顯示座位等級（對號座、商務艙、多功能）」，中間顯示下一站、到站時間、目前車速、宣導事項（B）。官方行銷名稱「騰雲座艙」沒有在顯示器上看到。
 - 自由座在連假會暫停（例如 2026-12-24 到 12-28），當天的備註不寫自由座車廂；那幾天座席框顯示什麼沒有看到，模擬器顯示對號座（C）。
@@ -301,8 +302,9 @@ VPIS 是天花板 LCD，每節 4 面，兩段各 2 台（B）。量測比例如�
 | 停靠站＋時刻 | `…大甲(22:54)、清水(23:…`、`…、Yuanlin(07:26)`、`…、Taitung(22:28).` | A |
 | 延誤 | `目前延遲:17分鐘。Delay…` | A |
 | 轉乘提醒 | `下一站彰化，往海線…站換車。`、`…新店線的旅客，請在松…`（117 次） | A |
-| 車速 | 行駛中偶爾顯示，搭乘者記錄最高 125 km/h，版面沒看到 | B |
-| 宣導 | `※Smoking is proh…` | A |
+| 車速 | `目前車速 120km/h` → `Train Speed 120km/h`，從右邊捲進來，停在正中央，沒有時鐘；英文的空格比較窄 | A（Ao1QWRLDuVA、66rFMcx37Ws） |
+| 宣導 | `※Smoking is proh…`、`…請輕聲通話。`，見 3.6 節 | A |
+| 太長的站名 | `Next: Xinzuoying` 改用捲動，但時鐘還在，字在時鐘前面切掉 | A（301 次，Ynr9PVYMjf0） |
 | 廣告 | `…協力廠商易遊網旅行社`、`臺鐵觀光列車環島之…`。模擬器不收錄 | A |
 
 - **停靠站後面括號帶時刻**在其他車種畫面中都沒看到，也是與真實時刻表結合最有感的畫面。
@@ -394,6 +396,27 @@ VPIS 是天花板 LCD，每節 4 面，兩段各 2 台（B）。量測比例如�
 
 來源：維基百科 [EMU500](https://zh.wikipedia.org/zh-tw/台鐵EMU500型電聯車)、[台鐵觀光列車](https://zh.wikipedia.org/zh-tw/台鐵觀光列車)，[海風號與山嵐號設計案](https://www.twarchitect.org.tw/works/觀光列車　海風號與山嵐號/)。
 
+### 3.6 宣導（各車型共用）
+
+宣導不分車型，同一組句子各車都播（B，使用者的乘車經驗）。模擬器只收長期有效的乘車提醒，**不收**廣告、藝文活動、觀光列車、防疫、改點和其他有期限的公告。
+
+| 宣導 | 看到什麼 | 依據 |
+|---|---|---|
+| 禁菸 | `※Smoking is proh…`（EMU3000）；廣播詞 `依據菸害防制法，本列車全…` | A／B |
+| 輕聲通話 | `…請輕聲通話。`（EMU3000，Ao1QWRLDuVA）。前半句照台鐵的對外說明：`為維護車廂安寧，乘車時敬請將手機或電子用品轉成靜音模式，使用手機請輕聲通話…` | A／B |
+| 停穩再下車 | `…車未停穩請勿下…`（PP 自強，VNYrn0OS5Gc） | A |
+| 清潔寧靜 | `請維持車廂清潔寧靜!`（EMU800 車廂中間的 LCD，YfhU-JSvr7g） | A |
+| 請儘速下車 | `…or this train, please exit the…`（EMU800 停站中，E72gIhdAmdY），中文沒看到 | A／C |
+| 請勿上車 | `非持有本班車車票或使用電子票證的旅客，請勿上車，以免被加收票價，謝謝您的配合。` | B |
+| 月台縫隙 | EMU900 廣播 `下車時請注意月台與車廂間的縫隙`，沒看到顯示器播 | C |
+| 行動電源 | 台鐵公司的乘車提醒：隨身保管、放在看得到的地方、不要邊充電邊使用。沒看到顯示器播 | C |
+| 聯絡列車長 | 台鐵公司公布的簡訊 0921-765-125、電話 02-2191-0096。沒看到顯示器播 | C |
+
+- **請勿上車只在停靠開門時出現**，行駛中不播（B，使用者提供）。它是太魯閣號、普悠瑪號和 EMU3000 的限定廣播（B，TD83DGU0R0w、8I41NrHpB1E），其他車種可以用電子票證，所以不播。有自由座的班次也可以用電子票證，模擬器同樣不播（C）。
+- 一則宣導中文念完，隔約一個全形字接英文，兩段開頭都有 `※`（A，太魯閣號 Fboj3xXB8z4）。
+- 英文只有上表列出的片段是看到的，其餘是推測（C）。播放順序和間隔也是推測：行駛中每一段路輪兩則，區間車一則。
+- EMU900 車廂中間的 LCD 另有 `※勿在…`、`…站或警察，謝謝您的合作。`（A，VTj7L1M69Ho），看不出完整句子，沒有收錄。
+
 ## 4. 真實資料來源
 
 ### 4.1 台鐵開放資料 ODS（建議主來源，已實測）
@@ -473,8 +496,8 @@ VPIS 是天花板 LCD，每節 4 面，兩段各 2 台（B）。量測比例如�
 | PP 自強英文跑馬燈全文、報時與轉乘畫面 | 逐秒看第 8 節影片 |
 | 莒光號是否完全沒有下一站頁 | 實車確認；目前十多支影片都只有跑馬燈 |
 | EMU900 轉乘畫面顏色 | 看台北、板橋、新左營到站影片 |
-| EMU3000 座席框：多功能的中英文、商務艙車內的字、自由座的英文、暫停自由座那幾天的字 | 拍 3／7 車、6 車、9 車的顯示器 |
-| EMU3000 車速頁的版面 | 逐秒看行駛中的影片 |
+| EMU3000 座席框：自由座的英文、暫停自由座那幾天的字 | 拍 9 車的顯示器 |
+| 各車型的宣導：完整字句、哪幾則真的會播、多久輪一次 | 停在同一節車廂拍完一整輪 |
 | EMU800 `本站：` 後面沒有站名的畫面（MWAovLkP5JQ） | 可能是站名在閃，也可能是資料還沒帶入，看影片確認 |
 | 觀光列車的車內顯示器 | 全部待查，見 3.6 節 |
 | 門楣面板第三顆狀態燈的標籤 | 模擬器採「滅屏」，縮圖太小，未能確認 |
@@ -527,18 +550,18 @@ VPIS 是天花板 LCD，每節 4 面，兩段各 2 台（B）。量測比例如�
 
 | 車種 | 影片 |
 |---|---|
-| EMU900 | [車內顯示器微記錄](https://www.youtube.com/watch?v=wlTljEE8Fu0)、[2213次 台中離站（2026）](https://www.youtube.com/watch?v=bIUCeJ4Idv0)、[2063次 大甲停靠（2026）](https://www.youtube.com/watch?v=61ChbXW1cjU)、[新竹–八堵全程 2.5 小時](https://www.youtube.com/watch?v=ExpJvVuMzU4)、[舊版差異](https://www.youtube.com/watch?v=q2lPc2g-7ho)、[開門動畫](https://www.youtube.com/watch?v=UMxjoa1bzRQ)、[VPIS](https://www.youtube.com/watch?v=VTj7L1M69Ho) |
-| EMU3000 | [285次 鶯歌離站（2026）](https://www.youtube.com/watch?v=0JIqS2zOPIY)、[108次 延誤顯示（2026）](https://www.youtube.com/watch?v=MfoJJXCF8WY)、[371次 完整停靠站](https://www.youtube.com/watch?v=JT7KDqf7ZZ0)、[301次](https://www.youtube.com/watch?v=Ynr9PVYMjf0)、[377次](https://www.youtube.com/watch?v=qvh0TgWGjgk)、[117次 9 車自由座](https://www.youtube.com/watch?v=-viqlY8r-d4)、[6 車宣導與廣告](https://www.youtube.com/watch?v=UPBey3189lc) |
-| EMU800 | [3151次](https://www.youtube.com/watch?v=Z5yTDyxfdtI)、[更新後 LED](https://www.youtube.com/watch?v=3tULGC6qkZA)、[車門 SI](https://www.youtube.com/watch?v=MWAovLkP5JQ) |
+| EMU900 | [車內顯示器微記錄](https://www.youtube.com/watch?v=wlTljEE8Fu0)、[2213次 台中離站（2026）](https://www.youtube.com/watch?v=bIUCeJ4Idv0)、[2063次 大甲停靠（2026）](https://www.youtube.com/watch?v=61ChbXW1cjU)、[新竹–八堵全程 2.5 小時](https://www.youtube.com/watch?v=ExpJvVuMzU4)、[舊版差異](https://www.youtube.com/watch?v=q2lPc2g-7ho)、[開門動畫](https://www.youtube.com/watch?v=UMxjoa1bzRQ)、[VPIS](https://www.youtube.com/watch?v=VTj7L1M69Ho)、[轉乘跑馬燈（2022）](https://www.youtube.com/watch?v=EPWFilt1qXU)、[車廂中間的 LCD](https://www.youtube.com/watch?v=VTj7L1M69Ho) |
+| EMU3000 | [285次 鶯歌離站（2026）](https://www.youtube.com/watch?v=0JIqS2zOPIY)、[108次 延誤顯示（2026）](https://www.youtube.com/watch?v=MfoJJXCF8WY)、[371次 完整停靠站](https://www.youtube.com/watch?v=JT7KDqf7ZZ0)、[301次](https://www.youtube.com/watch?v=Ynr9PVYMjf0)、[377次](https://www.youtube.com/watch?v=qvh0TgWGjgk)、[117次 9 車自由座](https://www.youtube.com/watch?v=-viqlY8r-d4)、[6 車宣導與廣告](https://www.youtube.com/watch?v=UPBey3189lc)、[車速與宣導](https://www.youtube.com/watch?v=Ao1QWRLDuVA)、[438次 3 車多功能](https://www.youtube.com/watch?v=lJBbsjPzjbc)、[123次 6 車商務艙](https://www.youtube.com/watch?v=wvdKbGm_XpY)、[144次（2026）](https://www.youtube.com/watch?v=66rFMcx37Ws)、[限定廣播（重製）](https://www.youtube.com/watch?v=8I41NrHpB1E) |
+| EMU800 | [3151次](https://www.youtube.com/watch?v=Z5yTDyxfdtI)、[更新後 LED](https://www.youtube.com/watch?v=3tULGC6qkZA)、[車門 SI](https://www.youtube.com/watch?v=MWAovLkP5JQ)、[4017次](https://www.youtube.com/watch?v=E72gIhdAmdY)、[1317次](https://www.youtube.com/watch?v=TXjxMTBMBwM)、[車廂中間的 LCD](https://www.youtube.com/watch?v=YfhU-JSvr7g) |
 | EMU700 | [改版後](https://www.youtube.com/watch?v=GO7ZZW-B-fw)、[行駛中](https://www.youtube.com/watch?v=XRU_w5K0DA4) |
 | EMU600 | [2026 六家線](https://www.youtube.com/watch?v=zITDIXtrmhI)、[新 LED](https://www.youtube.com/watch?v=IYnKCWOC8R0)、[舊 LCD](https://www.youtube.com/watch?v=Mdq6ScHPdzE) |
 | EMU500 | [下一站竹北（2024）](https://www.youtube.com/watch?v=WDWVvGMJJiM)、[2613次（2026）](https://www.youtube.com/watch?v=svcC-0OoaUs)、[中英輪播](https://www.youtube.com/watch?v=k9HVbka-bv8) |
-| TEMU2000 | [288B次 豐富](https://www.youtube.com/watch?v=a4amwg_YzyY)、[133次 到站](https://www.youtube.com/watch?v=KoMIffGLEGg)、[111次](https://www.youtube.com/watch?v=qsMSICwdBVE)、[前方展望](https://www.youtube.com/watch?v=kUHE9LEzArk)、[124次 Banqiao（2026）](https://www.youtube.com/watch?v=wEm1ZmBrKmM)、[124次 台中（2026）](https://www.youtube.com/watch?v=_TdrZWf5YgY)、[8車 苗栗到站](https://www.youtube.com/watch?v=YROHK6BUve4)、[系統錯誤視窗](https://www.youtube.com/watch?v=k7LHVlmPjAY)、[天氣與轉乘（2013）](https://www.youtube.com/watch?v=3jVyWQDywBs) |
+| TEMU2000 | [288B次 豐富](https://www.youtube.com/watch?v=a4amwg_YzyY)、[133次 到站](https://www.youtube.com/watch?v=KoMIffGLEGg)、[111次](https://www.youtube.com/watch?v=qsMSICwdBVE)、[前方展望](https://www.youtube.com/watch?v=kUHE9LEzArk)、[124次 Banqiao（2026）](https://www.youtube.com/watch?v=wEm1ZmBrKmM)、[124次 台中（2026）](https://www.youtube.com/watch?v=_TdrZWf5YgY)、[8車 苗栗到站](https://www.youtube.com/watch?v=YROHK6BUve4)、[系統錯誤視窗](https://www.youtube.com/watch?v=k7LHVlmPjAY)、[天氣與轉乘（2013）](https://www.youtube.com/watch?v=3jVyWQDywBs)、[限定廣播（重製）](https://www.youtube.com/watch?v=TD83DGU0R0w) |
 | TEMU1000 | [英文頁](https://www.youtube.com/watch?v=7thX_SOB1_I)、[438次](https://www.youtube.com/watch?v=7_ElrmVjs_E)、[5262次（2026-12-05）](https://www.youtube.com/watch?v=LABWmA8z0x0)、[英文跑馬燈](https://www.youtube.com/watch?v=tGAoE7Cw0eg)、[報時](https://www.youtube.com/watch?v=ErX5Vqn3NyY)、[TEM1013 雙列](https://www.youtube.com/watch?v=Fboj3xXB8z4)、[TEM1013 單列](https://www.youtube.com/watch?v=7QZ7AoovPx8)、[21次 單列](https://www.youtube.com/watch?v=tv1MCOOhbwc)、[441次 單列](https://www.youtube.com/watch?v=qSvqRLIuIFE)、[227次 單列](https://www.youtube.com/watch?v=W-2QMraXnPI)、[278次 單列](https://www.youtube.com/watch?v=vKhwhxmpeJY)、[往田中 雙列](https://www.youtube.com/watch?v=6HWaoT6Z2z0) |
-| PP 自強 | [277次（2026-07-31）](https://www.youtube.com/watch?v=UXOka8rRRH8)、[132次](https://www.youtube.com/watch?v=AixMTNGEdO0)、[5109次](https://www.youtube.com/watch?v=Zz6Ev1uvP50)、[241次](https://www.youtube.com/watch?v=dLA8sbKlrWY)、[124次](https://www.youtube.com/watch?v=ENxFh0t1bbE)、[121次](https://www.youtube.com/watch?v=ZattPBM54xE)、[桃園換頁](https://www.youtube.com/watch?v=D--7j4FDxKI)、[新舊比較](https://www.youtube.com/watch?v=Kh75zFnojW4)、[272次（舊版）](https://www.youtube.com/watch?v=5fsiGhVTkYs) |
+| PP 自強 | [277次（2026-07-31）](https://www.youtube.com/watch?v=UXOka8rRRH8)、[132次](https://www.youtube.com/watch?v=AixMTNGEdO0)、[5109次](https://www.youtube.com/watch?v=Zz6Ev1uvP50)、[241次](https://www.youtube.com/watch?v=dLA8sbKlrWY)、[124次](https://www.youtube.com/watch?v=ENxFh0t1bbE)、[121次](https://www.youtube.com/watch?v=ZattPBM54xE)、[桃園換頁](https://www.youtube.com/watch?v=D--7j4FDxKI)、[新舊比較](https://www.youtube.com/watch?v=Kh75zFnojW4)、[272次（舊版）](https://www.youtube.com/watch?v=5fsiGhVTkYs)、[TVBS：請勿下車誤植](https://www.youtube.com/watch?v=VNYrn0OS5Gc) |
 | 莒光號 | [554次（2026-12-09）](https://www.youtube.com/watch?v=N1s594c4J54)、[安全宣導](https://www.youtube.com/watch?v=D9oGQ5sPza4)、[754次](https://www.youtube.com/watch?v=tbq_wubTy0E)、[751次 1A](https://www.youtube.com/watch?v=jvrVD0gAq8Q)、[2次](https://www.youtube.com/watch?v=BZatcXx1dRc)、[1次（FPK10646）](https://www.youtube.com/watch?v=Zt0MivkvCIg)、[666次（FPK10645）](https://www.youtube.com/watch?v=nkuaIt_WJWM)、[5529次](https://www.youtube.com/watch?v=R0SbyRTTyGY)、[5971次](https://www.youtube.com/watch?v=sABDEbOOKNM) |
 | EMU1200 | [168次](https://www.youtube.com/watch?v=0048U_mbzus) |
 
-**現況報導**：[聯合報 2026-07 改點：E1000 轉備用](https://udn.com/news/story/7266/9591994)、[中央社 莒光號剩 7 列次](https://www.cna.com.tw/news/ahel/202606270125.aspx)
+**現況報導**：[台鐵談車廂安寧（鏡週刊）](https://www.mirrormedia.mg/story/amp/20240626edi049)、[台鐵談行動電源（聯合報）](https://udn.com/news/story/7266/9056614)、[聯合報 2026-07 改點：E1000 轉備用](https://udn.com/news/story/7266/9591994)、[中央社 莒光號剩 7 列次](https://www.cna.com.tw/news/ahel/202606270125.aspx)
 
 **資料**：[ODS 每日時刻表](https://ods.railway.gov.tw/tra-ods-web/ods/download/dataResource/railway_schedule/JSON/list)、[ODS 車站基本資料](https://ods.railway.gov.tw/tra-ods-web/ods/download/dataResource/0518b833e8964d53bfea3f7691aea0ee)、[開發手冊 V1.5](https://ods.railway.gov.tw/tra-ods-web/ods/download/devDoc/8ae4cac27f4c0348017f4dbdd21d0181)、[data.gov.tw 6138](https://data.gov.tw/dataset/6138)、[TDX 訂閱](https://tdx.transportdata.tw/pricing)、[EMU3000 車速搭乘記錄](https://blog.pcbird.org/archives/81)。

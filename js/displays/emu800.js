@@ -4,6 +4,7 @@
 import { mix, measure } from '../led/font.js';
 import { arrow, blink, movesLeft, nameOf, ticker, transfersOf, strip } from './common.js';
 import { commuterTicker } from './messages.js';
+import { doorNotices, noticeMeta, runNotices, wholeText } from './notices.js';
 
 const GREEN = [74, 240, 38];
 const RED = [255, 46, 64];
@@ -115,7 +116,7 @@ const PAGES = {
       m.text(v, n.en, m.text(v, 'Destination: ', 0, 16, GREEN), 16, RED);
     },
   },
-  run: { label: '三站', ev: 'A', ms: 12000, draw: (m, ctx, pt) => runLayout(m, ctx, pt, {}) },
+  run: { label: '三站', ev: 'A', ms: 24000, draw: (m, ctx, pt) => runLayout(m, ctx, pt, {}) },
   approach: {
     label: '三站，下一站閃爍',
     ev: 'B',
@@ -139,21 +140,32 @@ const PAGES = {
   },
 };
 
-const tickerPage = (ctx) => {
-  const f = mix(ctx.fonts.vga16, ctx.fonts.zh16);
-  const tk = ticker(f, commuterTicker(ctx), 0, W, 60 * ctx.cfg.scroll);
+/** 上排站名，下排跑馬燈 */
+function twoRows(ctx, top, text, meta) {
+  const tk = ticker(mix(ctx.fonts.vga16, ctx.fonts.zh16), text, 0, W, 60 * ctx.cfg.scroll);
   return {
-    label: '停靠站與跑馬燈',
-    ev: 'A',
-    note: '版面與「即將在本站…發車」「沿途各站皆有停靠」等句子出自影片，沒拍到的部分依慣用語補齊。',
+    ...meta,
     ms: tk.ms,
     fixed: true,
     draw(m, c, pt) {
-      stopRow(m, c);
+      top(m, c, pt);
       tk.draw(m, 16, pt, ORANGE);
     },
   };
-};
+}
+const tickerPage = (ctx) =>
+  twoRows(ctx, stopRow, commuterTicker(ctx), {
+    label: '停靠站與跑馬燈',
+    ev: 'A',
+    note: '版面和句子出自影片，由不同班次拍到的片段接成。',
+  });
+
+/** 行駛中的上排：三站只留中文，下排讓給跑馬燈 */
+function runRow(m, ctx, pt) {
+  runLayout(m, ctx, pt, {});
+  m.rect(0, 16, W, 16, null);
+}
+const notices = (ctx, top, list) => list.map((n) => twoRows(ctx, top, wholeText(n), noticeMeta(n, 'EMU800')));
 
 export const EMU800 = {
   type: 'EMU800',
@@ -173,15 +185,15 @@ export const EMU800 = {
       plan(ctx) {
         switch (ctx.phase.kind) {
           case 'origin':
-            return [tickerPage(ctx), PAGES.here];
+            return [tickerPage(ctx), PAGES.here, ...notices(ctx, stopRow, doorNotices(ctx, 'EMU800'))];
           case 'depart':
             return [PAGES.dest];
           case 'run':
-            return [PAGES.run];
+            return [PAGES.run, ...notices(ctx, runRow, runNotices(ctx, 'EMU800', 1))];
           case 'approach':
             return [PAGES.approach, ...(transfersOf(ctx.trip.stops[ctx.phase.i]).length ? [PAGES.transfer] : [])];
           case 'stop':
-            return [PAGES.here, tickerPage(ctx)];
+            return [PAGES.here, tickerPage(ctx), ...notices(ctx, stopRow, doorNotices(ctx, 'EMU800'))];
           default:
             return [PAGES.here];
         }

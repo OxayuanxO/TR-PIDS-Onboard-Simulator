@@ -42,6 +42,7 @@ test('舊版存下的設定可以讀，壞掉的欄位換成預設', () => {
   assert.equal(clean({ seat: 'free', box: 'auto' }).box, 'auto');
   assert.equal(clean({ play: { n: 1 }, mode: '亂寫', live: 3 }).play, null);
   assert.equal(clean({ mode: '亂寫' }).mode, 'timetable');
+  assert.deepEqual([clean({}).mute, clean({ mute: null }).mute, clean({ mute: ['smoke'] }).mute], [[], [], ['smoke']]);
 });
 
 test('時刻表模式：照現在時刻走，班次還沒開或已收班就停在頭尾，畫面照常輪播', async () => {

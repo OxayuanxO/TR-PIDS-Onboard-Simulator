@@ -5,7 +5,7 @@ import { nameOf, transfersOf } from './common.js';
 
 const lastOf = (trip) => trip.stops[trip.stops.length - 1];
 
-/** 通勤電聯車（EMU800、EMU900） */
+/** EMU800 */
 export function commuterTicker(ctx) {
   const { trip, phase, cfg } = ctx;
   if (cfg.message.trim()) return cfg.message.trim();
@@ -17,12 +17,13 @@ export function commuterTicker(ctx) {
       `  Train number ${trip.number} bound for ${dest.en} station is about to depart.`
     );
   }
-  const ahead = trip.stops.slice(phase.i + 1).map(nameOf);
-  const zh = trip.allStops ? '沿途各站皆有停靠' : `停靠${ahead.map((s) => s.zh).join('、')}`;
-  const en = trip.allStops ? 'We will stop at every station.' : `We will stop at ${ahead.map((s) => s.en).join(', ')}.`;
+  const names = trip.stops.slice(phase.i + 1).map(nameOf);
+  const via = routeOf(trip) ?? (trip.stops.some((x) => isYilan(num(x))) ? ['宜蘭線'] : null);
+  const zh = trip.allStops ? '沿途各站皆有停靠' : `沿途停靠${names.map((x) => x.zh).join('、')}`;
+  const en = trip.allStops ? 'at every station' : `at ${names.map((x) => x.en).join(',')}`;
   return (
-    `各位旅客您好，歡迎搭乘${trip.number}次開往${dest.zh}的${trip.service}，${zh}，祝您旅途愉快。` +
-    `  Welcome aboard. This is ${trip.serviceEn} number ${trip.number} bound for ${dest.en} station. ${en}`
+    `各位旅客您好：歡迎您的光臨，本列車是${trip.number}次，${via ? `經由${via[0]}` : ''}開往${dest.zh}站的${trip.service}，${zh}，祝您旅途愉快。` +
+    `  Welcome on board, train ${trip.number}, bound for ${dest.en} station, type ${trip.serviceEn.replace(/ Train$/, '')}, we will stop ${en}. We wish you a pleasant journey.`
   );
 }
 
@@ -65,6 +66,7 @@ export const delayText = (min) => `目前延遲:${min}分鐘。Delay:${min} minu
 // ---- 太魯閣、普悠瑪、PP 自強、莒光 ----
 
 const num = (stop) => Number(stop.code);
+const isYilan = (n) => n >= 7120 && n <= 7390; // 蘇澳到暖暖
 const isNorthLink = (n) => n >= 7000 && n <= 7110; // 花蓮到永樂
 const isTaitung = (n) => n >= 6000 && n <= 6250; // 臺東到吉安
 const isSouthLink = (n) => n >= 5130 && n <= 5240; // 加祿到康樂

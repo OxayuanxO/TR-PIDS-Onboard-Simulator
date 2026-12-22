@@ -4,13 +4,15 @@
 
 import { mix, measure } from '../led/font.js';
 import { arrow, blink, movesLeft, nameOf, opensHere, ticker, transfersOf, strip } from './common.js';
-import { terminalTicker } from './messages.js';
+import { terminalTicker, transferText } from './messages.js';
+import { doorNotices, noticeMeta, runNotices } from './notices.js';
 import { DOOR_BEAR, LOCO, SMOKE } from './icons.js';
 
 const WHITE = [255, 244, 255];
 const YELLOW = [255, 222, 0];
 const ORANGE = [255, 128, 24];
 const RED = [255, 44, 36];
+const VERMILION = [255, 84, 40];
 const BLUE = [16, 58, 240];
 const TEAL = [96, 214, 224];
 
@@ -156,7 +158,7 @@ const PAGES = {
       m.text(mix(vga16), en, m.text(mix(vga16), 'To ', 34, 16, WHITE), 16, YELLOW);
     },
   },
-  three: { label: '三站', ev: 'A', ms: 16000, draw: (m, ctx, pt) => threeStations(m, ctx, pt, 'run') },
+  three: { label: '三站', ev: 'A', ms: 32000, draw: (m, ctx, pt) => threeStations(m, ctx, pt, 'run') },
   approach: { label: '三站，下一站閃爍', ev: 'A', ms: 5000, draw: (m, ctx, pt) => threeStations(m, ctx, pt, 'approach') },
   here: {
     label: '本站與時鐘',
@@ -170,20 +172,6 @@ const PAGES = {
   },
   ahead: { label: '本站與下一站', ev: 'A', ms: 5000, draw: (m, ctx, pt) => threeStations(m, ctx, pt, 'stop') },
   door: { label: '本側開門', ev: 'A', ms: 6400, draw: exitThisSide },
-  transfer: {
-    label: '轉乘',
-    ev: 'B',
-    note: '有紀錄提到會顯示轉乘資訊，文字顏色有橘色和紅色兩種說法，版面是比照其他頁補的。',
-    ms: 5000,
-    draw(m, ctx) {
-      const { zh16, vga16, sans14, sans10 } = ctx.fonts;
-      const list = transfersOf(ctx.trip.stops[ctx.phase.i]);
-      const en = `Transfer: ${list.map((t) => t[1]).join(', ')}`;
-      const f = [vga16, sans14].find((k) => measure(mix(k), en) <= 246) ?? sans10; // 兩條支線的英文很長
-      m.text(mix(vga16, zh16), `轉乘 ${list.map((t) => t[0]).join('、')}`, 40, 0, ORANGE);
-      m.text(mix(f), en, 40, f === sans10 ? 20 : 16, ORANGE);
-    },
-  },
   trialNext: {
     label: '下一站與時鐘',
     ev: 'A',
@@ -198,6 +186,30 @@ const PAGES = {
     },
   },
 };
+
+/** 上排中文、下排英文，同時往左捲，右邊留時鐘 */
+function twoRows(ctx, zh, en, meta) {
+  const speed = 60 * ctx.cfg.scroll;
+  const f = mix(ctx.fonts.vga16, ctx.fonts.zh16);
+  const rows = [ticker(f, zh, 33, 210, speed), ticker(f, en, 33, 210, speed)];
+  return {
+    ...meta,
+    ms: Math.max(...rows.map((r) => r.ms)),
+    fixed: true,
+    draw(m, c, pt, at) {
+      rows.forEach((r, k) => r.draw(m, k * 16, pt, VERMILION));
+      clock(m, c, at);
+    },
+  };
+}
+function transfer(ctx) {
+  const stop = ctx.trip.stops[ctx.phase.i];
+  const names = transfersOf(stop).map((t) => t[1].replace(/^For /, ''));
+  if (!names.length) return [];
+  const en = `For ${names.join(' or ')}, please transfer at ${nameOf(stop).en} station.`;
+  return [twoRows(ctx, transferText(stop), en, { label: '轉乘', ev: 'A', note: '實車在接近彰化時拍到「…。」和「…t Line, please transfe…」，中文比照 EMU3000，其餘是補的。' })];
+}
+const notices = (ctx, list) => list.map((n) => twoRows(ctx, n.zh, n.en, noticeMeta(n, 'EMU900')));
 
 const terminal = (ctx) => {
   const tk = ticker(mix(ctx.fonts.vga16), terminalTicker(ctx), 34, 288, 60 * ctx.cfg.scroll);
@@ -217,20 +229,20 @@ const terminal = (ctx) => {
 };
 
 function plan(ctx) {
-  const { kind, i } = ctx.phase;
+  const { kind } = ctx.phase;
   const P = PAGES;
   const door = opensHere(ctx) ? [P.door] : [];
   switch (kind) {
     case 'origin':
-      return [P.here, P.dest, ...door];
+      return [P.here, P.dest, ...door, ...notices(ctx, doorNotices(ctx, 'EMU900'))];
     case 'depart':
       return [P.dest];
     case 'run':
-      return [P.three];
+      return [P.three, ...notices(ctx, runNotices(ctx, 'EMU900', 1))];
     case 'approach':
-      return [P.approach, ...(transfersOf(ctx.trip.stops[i]).length ? [P.transfer] : []), ...door];
+      return [P.approach, ...transfer(ctx), ...door];
     case 'stop':
-      return [P.here, P.ahead, ...door];
+      return [P.here, P.ahead, ...door, ...notices(ctx, doorNotices(ctx, 'EMU900'))];
     default:
       return [terminal(ctx), ...door];
   }

@@ -6,6 +6,7 @@
 import { bold, measure, mix } from '../led/font.js';
 import { nameOf, ticker } from './common.js';
 import { ppTicker, transferText } from './messages.js';
+import { noticeMeta, runNotices, wholeText } from './notices.js';
 
 const ORANGE = [255, 176, 40];
 const RED = [255, 60, 84];
@@ -92,7 +93,7 @@ function plan(ctx) {
     case 'depart':
       return [next];
     case 'run':
-      return [...info, next];
+      return [...info, next, ...runNotices(ctx, 'PP', 2).flatMap((n) => [scroll(ctx, wholeText(n), noticeMeta(n, 'PP')), next])];
     case 'approach':
       return [next, ...change];
     default:

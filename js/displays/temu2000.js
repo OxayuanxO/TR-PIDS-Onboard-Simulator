@@ -5,6 +5,7 @@
 
 import { blink, nameOf } from './common.js';
 import { puyumaTicker } from './messages.js';
+import { doorNotices, noticeMeta, runNotices, wholeText } from './notices.js';
 
 const W = 1600;
 const H = 1000;
@@ -118,8 +119,7 @@ const SIZE = 178;
 /** 各台電腦的字型不同，用估的寬度決定一輪多久，兩個視窗才會同步 */
 const guess = (text) => [...text].reduce((n, c) => n + (c > '\u2e7f' ? 1 : /[ilj.,:;'!|]/.test(c) ? 0.36 : /[mwMW]/.test(c) ? 0.95 : 0.64), 0) * SIZE;
 
-function ticker(ctx, lang) {
-  const text = puyumaTicker(ctx, lang);
+function ticker(ctx, lang, text = puyumaTicker(ctx, lang)) {
   const speed = 420 * ctx.cfg.scroll;
   return {
     ms: ((W + guess(text)) / speed + 2.5) * 1000, // 捲完會空白一下
@@ -273,8 +273,8 @@ function frontView(g, pt) {
 // ---- 頁面 ----
 
 const TURN = 6000;
-function page(ctx, body, lang, extra) {
-  const tk = ticker(ctx, lang);
+function page(ctx, body, lang, extra, text) {
+  const tk = ticker(ctx, lang, text);
   return {
     ms: tk.ms,
     fixed: true,
@@ -303,7 +303,7 @@ const arrival = {
   },
 };
 
-const notice = {
+const facility = {
   label: '設施說明',
   ev: 'A',
   note: '實車拍到黑底綠字「本列車於第3車位／設…及自動／販賣機，歡迎多加利用」，「設」後面約五個字被蓋住，這裡略過。',
@@ -314,6 +314,16 @@ const notice = {
     ['本列車於第3車位', '設有自動', '販賣機，歡迎多加利用'].forEach((text, i) => line(g, text, 90, 1510, 310 + i * 260, 196, GREEN, { align: 'left' }));
   },
 };
+
+/** 停站時的整頁提醒：頁首照舊，下面全是紅字 */
+const boarding = (n) => ({
+  ...noticeMeta(n, 'TEMU2000'),
+  ms: 8000,
+  draw({ g }, ctx, pt, at) {
+    header(g, ctx, at);
+    ['非持有本班車車票或', '使用電子票證的旅客，', '請勿上車，以免被加收票價，', '謝謝您的配合。'].forEach((text, i) => line(g, text, 24, 1576, 384 + i * 180, 132, RED, { weight: 700 }));
+  },
+});
 
 const front = {
   label: '前方展望',
@@ -334,11 +344,15 @@ function plan(ctx) {
         page(ctx, (g) => picture(g), 'en', { label: '列車照片', ev: 'A', note: '實車播放照片，這裡是重畫的插圖。', sample: 5200 }),
         page(ctx, next, 'en', { label: '下一站（英文）', ev: 'A', sample: 8600 }),
         front,
-        notice,
+        facility,
+        ...runNotices(ctx, 'TEMU2000', 2).map((n) => page(ctx, next, 'zh', noticeMeta(n, 'TEMU2000'), wholeText(n))),
       ];
     case 'depart':
     case 'approach':
       return [{ ...page(ctx, next, 'zh', { label: '下一站', ev: 'A', sample: 5200 }) }];
+    case 'origin':
+    case 'stop':
+      return [arrival, ...doorNotices(ctx, 'TEMU2000').map(boarding)];
     default:
       return [arrival];
   }

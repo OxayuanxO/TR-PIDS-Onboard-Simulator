@@ -14,7 +14,7 @@ export const taipeiDate = (now = Date.now()) => new Date(now + 8 * 3600e3).toISO
 export const isoDate = (d) => `${d.slice(0, 4)}-${d.slice(4, 6)}-${d.slice(6)}`;
 export const norm = (s) => s.trim().replaceAll('台', '臺').replace(/站$/, '');
 
-const COMMON = ['car', 'side', 'box', 'delay', 'message', 'scroll', 'pace', 'approach', 'doorDefault', 'doors'];
+const COMMON = ['car', 'side', 'box', 'delay', 'message', 'mute', 'scroll', 'pace', 'approach', 'doorDefault', 'doors'];
 const STALE = 30 * 60_000; // TDX 回報超過這麼久就不採用
 
 /**
@@ -172,6 +172,7 @@ export function createSession({ timetable, stationList, state, push, loadFonts, 
     box: state.box,
     delay: delay(),
     message: state.message,
+    mute: state.mute,
     scroll: state.scroll,
   });
   /** 行駛中的時速，由沿線里程和表定時刻推估。途中較快、起停較慢，所以比平均高一些 */
@@ -270,7 +271,7 @@ export function createSession({ timetable, stationList, state, push, loadFonts, 
       if (s.phases[n].kind === 'depart' || s.phases[n].kind === 'approach') n++;
       s.frozenAt = clock();
     }
-    s.goto(n);
+    s.goto(n, s.frozenAt !== null ? 2500 : 0); // 有些頁的字從右邊捲進來，凍結時直接看停好的樣子
   };
   s.back = () => {
     if (state.mode === 'manual') s.goto(playback.previousStep(s.phases, s.position().n));

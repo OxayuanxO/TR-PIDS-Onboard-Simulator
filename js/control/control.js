@@ -7,6 +7,7 @@ import { createScreen } from '../screen.js';
 import { carsOf, DISPLAYS, renderFrame, sampleOf } from '../displays/registry.js';
 import { EVIDENCE, nameOf, transfersOf } from '../displays/common.js';
 import { SEATS, seatOf } from '../displays/emu3000.js';
+import { noticesFor } from '../displays/notices.js';
 import { hhmm, SERVICES } from '../engine/trip.js';
 import { isoDate, stationNames, taipeiDate, taipeiSec } from '../session.js';
 import { actionOf, statusOf } from './status.js';
@@ -73,6 +74,15 @@ export async function createControl(session, root, { leave, keys, sync }) {
         ? `官方時刻表只寫「區間車」，沒有註明用哪一型車，所以每班區間車都能套用 ${display.name}。`
         : `只列官方資料中的這個車種（${display.name}）。`;
     });
+    when('notices', [type, state.mute], () =>
+      $('notices').replaceChildren(
+        el('legend', { textContent: '宣導' }),
+        ...noticesFor(type).map((n) => {
+          const box = el('input', { type: 'checkbox', checked: !state.mute.includes(n.id), value: n.id });
+          return el('label', { title: n.zh }, box, n.name, n.doors ? el('small', { textContent: '停站開門時' }) : '');
+        }),
+      ),
+    );
     // 多功能、自由座是哪幾節，要看車型和班次
     const notes = carsOf(display).map((n) => display.carNote?.(trip, n));
     when('car', [type, notes], () =>
@@ -307,6 +317,14 @@ export async function createControl(session, root, { leave, keys, sync }) {
         from += page.ms;
       }
     });
+    // 宣導每一段路輪到不同的幾則，其他站的也收進來
+    phases.forEach((phase, n) => {
+      let from = 0;
+      for (const page of session.pagesOf(n)) {
+        if (page.notice && !found.has(page.label)) found.set(page.label, { page, phase, n, from });
+        from += page.ms;
+      }
+    });
     if (version.alert) found.set('alert', { page: version.alert.page, phase: phases[0], n: -1 });
     const jobs = [];
     $('pages').replaceChildren(
@@ -429,6 +447,8 @@ export async function createControl(session, root, { leave, keys, sync }) {
       $(id).onblur = () => ($(id).value = state[id]);
     }
     for (const id of ['message', 'box']) $(id).oninput = (e) => session.change(() => (state[id] = e.target.value));
+    $('notices').onchange = ({ target }) =>
+      session.change(() => (state.mute = target.checked ? state.mute.filter((id) => id !== target.value) : [...state.mute, target.value]));
     $('reset').onclick = () => session.reset();
 
     let resizeTimer;

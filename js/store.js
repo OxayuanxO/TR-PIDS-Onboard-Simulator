@@ -14,6 +14,7 @@ export const DEFAULTS = {
   box: 'auto', // EMU3000 座席框：auto 依車廂，或指定 reserved | multi | business | free
   delay: 0,
   message: '',
+  mute: [], // 不播的宣導，見 displays/notices.js
   scroll: 1,
   pace: 1,
   approach: 60,
@@ -47,6 +48,7 @@ export function clean(saved) {
   if (!('box' in saved) && ['free', 'business'].includes(saved.seat)) s.box = saved.seat; // 舊版的欄位
   if (!MODES.includes(s.mode)) s.mode = DEFAULTS.mode;
   if (!Array.isArray(s.custom.skips)) s.custom.skips = [];
+  if (!Array.isArray(s.mute)) s.mute = [];
   return s;
 }
 

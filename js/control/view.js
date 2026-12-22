@@ -105,6 +105,7 @@ export const VIEW = `
     <label id="box-wrap">座席框 <select id="box"></select></label>
     <label>誤點 <span class="unit"><input type="number" id="delay" min="0" max="300" step="1" inputmode="numeric"> 分鐘</span></label>
     <label>自訂跑馬燈 <input id="message" maxlength="200" placeholder="留空就用列車資訊" autocomplete="off"></label>
+    <fieldset id="notices"><legend>宣導</legend></fieldset>
     <label>捲動速度 <input type="range" id="scroll" min="0.4" max="2" step="0.1"></label>
     <label>每頁停留 <input type="range" id="pace" min="0.5" max="2.5" step="0.1"></label>
     <label>接近畫面提前 <span class="unit"><input type="number" id="approach" min="15" max="180" step="5" inputmode="numeric"> 秒</span></label>

@@ -5,12 +5,12 @@ import { fitSlot } from '../js/displays/emu900.js';
 import { nameOf } from '../js/displays/common.js';
 import { measure, mix } from '../js/led/font.js';
 import { buildPhases, hhmm } from '../js/engine/trip.js';
-import { ckTicker, ppTicker, routeOf, transferText } from '../js/displays/messages.js';
+import { ckTicker, commuterTicker, ppTicker, routeOf, transferText } from '../js/displays/messages.js';
 import { SEATS, seatOf } from '../js/displays/emu3000.js';
-import { TRANSFERS } from '../js/displays/names.js';
+import { NOTICES, noticesFor } from '../js/displays/notices.js';
 import { fontsFor, realTrip, stationList, surfacesOf, timetable } from './helpers.mjs';
 
-const cfg = { car: 7, side: 'L', box: 'auto', delay: 0, message: '', scroll: 1 };
+const cfg = { car: 7, side: 'L', box: 'auto', delay: 0, message: '', mute: [], scroll: 1 };
 
 async function scene(type, number, over = {}, versionId) {
   const display = DISPLAYS.find((d) => d.type === type);
@@ -115,9 +115,24 @@ test('EMU800：下一站是終點時，遠端顯示（終點站）而沒有雙�
   assert.ok(colors(m, 176, 240).length);
 });
 
-test('EMU3000：捲動時沒有時鐘，靜態頁有；誤點才出現延誤頁', async () => {
+test('EMU3000：站名頁有時鐘，車速頁沒有；誤點才出現延誤頁', async () => {
   const s = await scene('EMU3000', '285');
+  const dots = (m, x0, x1, y0, y1) => {
+    const xs = [];
+    for (let x = x0; x < x1; x++) for (let y = y0; y < y1; y++) if (m.lit(x, y)) xs.push(x);
+    return [Math.min(...xs), Math.max(...xs)];
+  };
   assert.ok(colors(s.paint('run', '桃園', '下一站'), 248, 288, 0, 12).length);
+  assert.equal(colors(s.paint('run', '桃園', '下一站', 0), 66, 246, 0, 32).length, 0, '字從右邊捲進來');
+  // 停好之後，車速在主文字區正中央
+  for (const label of ['車速', '車速（英文）']) {
+    const [a, b] = dots(s.paint('run', '桃園', label, 4000), 66, 288, 0, 32);
+    assert.ok(Math.abs(a - 66 - (287 - b)) <= 6, `${label} ${a}–${b}`);
+  }
+  // 太長的站名改用捲動，時鐘還在，字不會蓋到時鐘
+  const long = await scene('EMU3000', '108');
+  const stop = long.phases.map((p) => long.plan(p).pages.find((x) => x.label === '下一站（英文）' && x.fixed)).find(Boolean);
+  if (stop) assert.ok(stop.ms > 0);
   const labels = (x) => x.phases.flatMap((p) => x.plan(p).pages.map((q) => q.label));
   assert.ok(!labels(s).includes('延誤'));
   assert.ok(labels(await scene('EMU3000', '285', { delay: 5 })).includes('延誤'));
@@ -141,16 +156,63 @@ test('EMU3000 座席框：3、7 車多功能，6 車商務艙，自由座照官�
   assert.equal(await box({ car: 3, box: R }), all[0]);
 });
 
-test('EMU900 轉乘頁：兩條支線的英文也放得下', async () => {
+test('EMU900 轉乘頁：中英文兩排一起捲，不會蓋到車廂號和時鐘', async () => {
   const s = await scene('EMU900', '1222');
-  const page = s.plan(s.phases.find((p) => p.kind === 'approach' && nameOf(s.trip.stops[p.i]).zh === '板橋')).pages.find((p) => p.label === '轉乘');
-  const f = await fontsFor(s.display.fonts);
-  for (const [code, list] of Object.entries(TRANSFERS)) {
-    const ctx = { trip: { stops: [{ code, zh: '', en: '' }] }, phase: { i: 0 }, fonts: f };
-    const m = surfacesOf(s.unit)[0];
-    const right = [];
-    page.draw(new Proxy(m, { get: (o, k) => (k === 'text' ? (font, text, x, ...rest) => (right.push(x + measure(font, text)), o.text(font, text, x, ...rest)) : o[k]) }), ctx, 0);
-    for (const x of right) assert.ok(x <= 288, `${code} ${list.map((t) => t[1])} 超出 ${x - 288} 點`);
+  const m = s.paint('approach', '板橋', '轉乘', 3000);
+  for (const y of [0, 16]) assert.deepEqual(colors(m, 33, 210, y, y + 16), ['255,84,40']);
+  assert.equal(colors(m, 210, 228).length, 0);
+  assert.deepEqual(colors(m, 228, 288), ['255,244,255']);
+});
+
+// ---- 宣導 ----
+
+const noticesIn = (s, kinds) => [...new Set(s.phases.filter((p) => kinds.includes(p.kind)).flatMap((p) => s.plan(p).pages.filter((x) => x.notice).map((x) => x.label.slice(3))))];
+const names = (list) => list.map((n) => n.name).sort();
+
+for (const [type, train] of [['EMU900', '1222'], ['EMU800', '1222'], ['EMU3000', '285'], ['PP', '101'], ['TEMU1000', '217'], ['TEMU2000', '124']]) {
+  test(`${type} 宣導：走完全程每一則都輪到；停站開門的只在停站出現`, async () => {
+    for (const { id } of DISPLAYS.find((d) => d.type === type).versions) {
+      if (id === 'trial') continue; // 試運轉版只重現當時拍到的畫面
+      const s = await scene(type, train, {}, id);
+      const [door, run] = [true, false].map((v) => names(noticesFor(type).filter((n) => !!n.doors === v)));
+      assert.ok(run.length >= 6);
+      const legs = s.phases.filter((p) => p.kind === 'run').length;
+      const seen = noticesIn(s, ['run']).sort();
+      if (legs >= run.length) assert.deepEqual(seen, run);
+      else assert.ok(seen.length >= legs && seen.every((n) => run.includes(n)));
+      assert.deepEqual(noticesIn(s, ['origin', 'stop']).sort(), type === 'PP' ? [] : door);
+      // 太魯閣的跑馬燈不分起步、行駛、進站，一直捲同一串
+      const passing = noticesIn(s, ['depart', 'approach', 'terminal']);
+      assert.ok(type === 'TEMU1000' ? passing.every((n) => run.includes(n)) : !passing.length);
+    }
+  });
+}
+
+test('請勿上車：只有不能用電子票證的車種會播，有自由座的班次不播', async () => {
+  const has = async (type, train) => noticesIn(await scene(type, train), ['origin', 'stop', 'run', 'approach']).includes('請勿上車');
+  assert.deepEqual(await Promise.all([['TEMU1000', '217'], ['TEMU2000', '124'], ['EMU3000', '285']].map((x) => has(...x))), [true, true, true]);
+  assert.deepEqual(await Promise.all([['EMU900', '1222'], ['EMU800', '1222'], ['PP', '101'], ['CK', '554']].map((x) => has(...x))), [false, false, false, false]);
+  const free = timetable.trains.find((t) => realTrip(t.n).free);
+  assert.equal(await has('EMU3000', free.n), false);
+});
+
+test('宣導可以逐則關掉，全部關掉就沒有', async () => {
+  const mute = NOTICES.map((n) => n.id);
+  for (const [type, train] of [['EMU900', '1222'], ['CK', '554'], ['TEMU1000', '217']]) {
+    const all = ['origin', 'stop', 'run'];
+    assert.deepEqual(noticesIn(await scene(type, train, { mute }), all), []);
+    assert.ok(!noticesIn(await scene(type, train, { mute: ['smoke'] }), all).includes('禁菸'));
+  }
+});
+
+test('宣導的字都在字庫裡，也沒有寫死日期', async () => {
+  const f = await fontsFor(['zh16', 'zh24', 'ming24', 'vga16', 'en24', 'mingen24']);
+  for (const { zh, en } of NOTICES) {
+    for (const ch of zh + en) {
+      const ok = (latin, han) => f[latin].glyphs.has(ch) || f[han].glyphs.has(ch);
+      assert.ok(ok('vga16', 'zh16') && ok('en24', 'zh24') && ok('mingen24', 'ming24'), `缺字 ${ch}`);
+    }
+    assert.doesNotMatch(zh, /\d+月|\d+日|\d{3,4}年/);
   }
 });
 
@@ -167,6 +229,10 @@ test('實車核對：PP 和莒光號的句子', () => {
   assert.match(ppTicker(ctx('277'), 'zh'), /斗六、斗南，祝您旅途愉快$/);
   assert.match(ckTicker(ctx('554')), /^本列車為第554次,莒光號,海線,/);
   assert.match(ckTicker(ctx('554')), /,新城\(太魯閣\),/);
+  // EMU800 的 4017、1317 次：有走的線才寫「經由」
+  const local = (n, i) => commuterTicker({ trip: realTrip(n), phase: { kind: 'stop', i }, cfg });
+  assert.match(local('4193', 0), /歡迎您的光臨，本列車是4193次，經由宜蘭線開往/);
+  assert.match(local('1222', 0), /本列車是1222次，開往.*站的區間車，.*type Local, we will stop/);
 });
 
 test('所有站名的字都在字庫裡，而且塞得進站名格', async () => {

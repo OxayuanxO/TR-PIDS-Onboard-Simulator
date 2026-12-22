@@ -6,6 +6,7 @@
 import { measure, mix } from '../led/font.js';
 import { nameOf, ticker } from './common.js';
 import { routeOf, tarokoTicker } from './messages.js';
+import { doorNotices, noticeMeta, runNotices, wholeText } from './notices.js';
 
 const RED = [255, 48, 66];
 const GREEN = [96, 222, 40];
@@ -65,10 +66,9 @@ const HEAD = {
 };
 
 const TURN = 6000; // 上排中英文多久換一次
-/** 下排的中文念完，英文隔一個字就跟著進來；英文念完才整行捲空 */
-function twoRows(ctx, head, lang, extra) {
-  const chain = lang === 'zh' ? { joined: true } : { before: tarokoTicker(ctx, 'zh') };
-  const tk = ticker(fontOf(ctx.fonts), tarokoTicker(ctx, lang), 0, W, 60 * ctx.cfg.scroll, { ...chain, gap: 16 });
+/** 上排站名，下排跑馬燈 */
+function twoRows(ctx, head, text, extra, chain = {}) {
+  const tk = ticker(fontOf(ctx.fonts), text, 0, W, 60 * ctx.cfg.scroll, { ...chain, gap: 16 });
   return {
     ms: tk.ms,
     fixed: true,
@@ -80,6 +80,16 @@ function twoRows(ctx, head, lang, extra) {
     ...extra,
   };
 }
+
+/** 列車資訊：中文念完，英文隔一個字就跟著進來；英文念完才整行捲空 */
+function infoRows(ctx, head, label, meta) {
+  const [zh, en] = ['zh', 'en'].map((lang) => tarokoTicker(ctx, lang));
+  return [
+    twoRows(ctx, head, zh, { ...meta, label, sample: 5600 }, { joined: true }),
+    twoRows(ctx, head, en, { ...meta, label: `${label}（英文）`, sample: 8800 }, { before: zh }),
+  ];
+}
+const notices = (ctx, head, list) => list.map((n) => twoRows(ctx, head, wholeText(n), noticeMeta(n, 'TEMU1000')));
 
 const ending = {
   label: '終點站',
@@ -96,32 +106,31 @@ const ending = {
 function plan(ctx) {
   const { kind, i } = ctx.phase;
   const last = i === ctx.trip.stops.length - 1;
-  const run = [
-    twoRows(ctx, 'run', 'zh', { label: '往向、下一站', ev: 'A', sample: 5600 }),
-    twoRows(ctx, 'run', 'en', { label: '往向、下一站（英文）', ev: 'A', sample: 8800 }),
-  ];
+  const run = [...infoRows(ctx, 'run', '往向、下一站', { ev: 'A' }), ...notices(ctx, 'run', runNotices(ctx, 'TEMU1000', 2))];
   const note = '有紀錄寫停站時顯示本站和下一站，沒有看到畫面，位置和顏色比照行駛中。';
-  const stop = [
-    twoRows(ctx, 'stop', 'zh', { label: '本站、下一站', ev: 'B', note, sample: 5600 }),
-    twoRows(ctx, 'stop', 'en', { label: '本站、下一站（英文）', ev: 'B', note, sample: 8800 }),
-  ];
+  const stop = [...notices(ctx, 'stop', doorNotices(ctx, 'TEMU1000')), ...infoRows(ctx, 'stop', '本站、下一站', { ev: 'B', note })];
   if (kind === 'terminal' || (kind === 'approach' && last)) return [ending];
   return kind === 'origin' || kind === 'stop' ? stop : run;
 }
 
 // ---- 單列大字 ----
 
-/** 中文、英文頭尾相接，一直捲下去，中間只隔三個半形字 */
-function big(ctx, lang, extra) {
+/** 每一句頭尾相接，一直捲下去，中間只隔三個半形字 */
+function planBig(ctx) {
+  const { kind } = ctx.phase;
+  const list = kind === 'origin' || kind === 'stop' ? doorNotices(ctx, 'TEMU1000') : runNotices(ctx, 'TEMU1000', 2);
+  const note = '用不同班次拍到的片段拼成。';
+  const lines = [
+    [tarokoTicker(ctx, 'zh', true), { label: '中文大字', ev: 'A', note }],
+    [tarokoTicker(ctx, 'en', true), { label: '英文大字', ev: 'A', note }],
+    ...list.map((n) => [wholeText(n), noticeMeta(n, 'TEMU1000')]),
+  ];
   const f = mix(ctx.fonts.mingen24, ctx.fonts.ming24);
-  const before = tarokoTicker(ctx, lang === 'zh' ? 'en' : 'zh', true);
-  const tk = ticker(f, tarokoTicker(ctx, lang, true), 0, W, 84 * ctx.cfg.scroll, { before, joined: true, gap: 36 });
-  return { ms: tk.ms, fixed: true, draw: (m, c, pt) => tk.draw(m, 4, pt, RED), ...extra };
+  return lines.map(([text, meta], k) => {
+    const tk = ticker(f, text, 0, W, 84 * ctx.cfg.scroll, { before: lines.at(k - 1)[0], joined: true, gap: 36 });
+    return { ...meta, ms: tk.ms, fixed: true, draw: (m, c, pt) => tk.draw(m, 4, pt, RED) };
+  });
 }
-const planBig = (ctx) => [
-  big(ctx, 'zh', { label: '中文大字', ev: 'A', note: '用不同班次拍到的片段拼成。' }),
-  big(ctx, 'en', { label: '英文大字', ev: 'A', note: '用不同班次拍到的片段拼成。' }),
-];
 
 const time = (ev, note) => ({
   every: 1800,

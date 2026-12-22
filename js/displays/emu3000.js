@@ -4,18 +4,18 @@
 import { mix, measure } from '../led/font.js';
 import { blink, nameOf, ticker, strip } from './common.js';
 import { delayText, expressInfo, transferText } from './messages.js';
+import { doorNotices, noticeMeta, runNotices, wholeText } from './notices.js';
 
 const WHITE = [250, 238, 255];
 const X0 = 66;
 const W = 288;
+const CLOCK = 246; // 時鐘在這條線的右邊
+const SPEED = 110;
 
-/**
- * 座席框文字。對號座中英文、自由座中文看過實車畫面；商務艙看過車外側牆，
- * 多功能只有文字紀錄。其餘英文是推測。
- */
+/** 座席框文字。除了自由座的英文是推測，其餘都看過實車畫面。英文兩行時靠左 */
 export const SEATS = {
   reserved: { zh: '對號座', en: ['RESERVED'] },
-  multi: { zh: '多功能', en: ['MULTI-', 'PURPOSE'] },
+  multi: { zh: '多功能', en: ['MULTI', 'FUNCTION'] },
   business: { zh: '商務艙', en: ['BUSINESS'] },
   free: { zh: '自由座', en: ['NON-', 'RESERVED'] },
 };
@@ -38,7 +38,7 @@ function seatBox(m, ctx, at) {
   const { zh16, uni16 } = ctx.fonts;
   // 框內中英文輪播，和主文字的節奏無關
   if (at % 9000 < 4500) m.center(mix(null, zh16), seat.zh, 0, 64, 8, null);
-  else seat.en.forEach((t, k) => m.center(mix(uni16), t, 0, 64, seat.en.length === 1 ? 8 : k * 15 + 1, null));
+  else seat.en.forEach((t, k) => m.text(mix(uni16), t, 0, seat.en.length === 1 ? 8 : k * 15 + 1, null));
 }
 
 function clock(m, ctx, at) {
@@ -49,38 +49,61 @@ function clock(m, ctx, at) {
   m.text(f, min, 272, 0, WHITE);
 }
 
-/** 短句靜態顯示並保留時鐘；放不下就改用捲動，時鐘讓位 */
+/** 從右邊捲進來，到定點停住 */
+const slide = (ctx, pt, rest, right) => Math.max(rest, right - Math.floor((pt / 1000) * SPEED * ctx.cfg.scroll));
+
+/** 短句停住，右上角留時鐘；太長的站名改用捲動，時鐘還在 */
 function still(ctx, text, meta) {
   const f = main(ctx);
-  if (X0 + measure(f, text) > 246) return scroll(ctx, text, meta);
+  if (X0 + measure(f, text) > CLOCK) return scroll(ctx, text, meta, CLOCK);
   return {
-    ms: 5000,
+    ms: 6000,
     ...meta,
     draw(m, c, pt, at) {
-      m.text(f, text, X0, 5, WHITE);
+      m.clip(X0, 0, CLOCK, 32);
+      m.text(f, text, slide(c, pt, X0, CLOCK), 5, WHITE);
+      m.noClip();
       clock(m, c, at);
     },
   };
 }
 
-function scroll(ctx, text, meta) {
-  const tk = ticker(main(ctx), text, X0, W, 110 * ctx.cfg.scroll);
-  return { ...meta, ms: tk.ms, fixed: true, draw: (m, c, pt) => tk.draw(m, 5, pt, WHITE) };
+function scroll(ctx, text, meta, right = W) {
+  const tk = ticker(main(ctx), text, X0, right, SPEED * ctx.cfg.scroll);
+  return {
+    ...meta,
+    ms: tk.ms,
+    fixed: true,
+    draw(m, c, pt, at) {
+      tk.draw(m, 5, pt, WHITE);
+      if (right < W) clock(m, c, at);
+    },
+  };
 }
 
-/** 車速：表定平均再乘上起停的比例，每隔幾秒小幅變動 */
+/** 車速：捲進來停在正中央，沒有時鐘。數字用表定平均再乘上起停的比例，每隔幾秒小幅變動 */
 function speed(ctx) {
   if (!ctx.kmh) return [];
-  const note = '有紀錄寫中間會顯示目前車速，搭乘者拍到過 125 公里，沒有看到版面，字樣是推測。數字由表定時刻推估。';
-  const page = (label, text) => ({
-    ...still(ctx, text(ctx.kmh), { label, ev: 'B', note }),
+  const note = '版面和字樣都是實車畫面。數字由表定時刻推估。';
+  const f = main(ctx);
+  const page = (label, words, gap) => ({
+    label,
+    ev: 'A',
+    note,
+    ms: 5000,
     draw(m, c, pt, at) {
-      m.text(main(c), text(c.kmh + [0, 1, 1, 2, 1, 0, -1, -1][Math.floor(at / 2500) % 8]), X0, 5, WHITE);
-      clock(m, c, at);
+      const list = [...words, `${c.kmh + [0, 1, 1, 2, 1, 0, -1, -1][Math.floor(at / 2500) % 8]}km/h`];
+      const width = list.reduce((n, t) => n + measure(f, t) + gap, -gap);
+      let x = slide(c, pt, X0 + Math.floor((W - X0 - width) / 2), W);
+      m.clip(X0, 0, W, 32);
+      for (const t of list) x = m.text(f, t, x, 5, WHITE) + gap;
+      m.noClip();
     },
   });
-  return [page('車速', (v) => `現在時速${v}公里`), page('車速（英文）', (v) => `Speed: ${v}km/h`)];
+  return [page('車速', ['目前車速'], 12), page('車速（英文）', ['Train', 'Speed'], 6)]; // 英文放不下，實車的空格也比較窄
 }
+
+const notices = (ctx, list) => list.map((n) => scroll(ctx, wholeText(n), noticeMeta(n, 'EMU3000')));
 
 function plan(ctx) {
   const { trip, phase, cfg } = ctx;
@@ -104,22 +127,19 @@ function plan(ctx) {
   const change = text
     ? [scroll(ctx, text, { label: '轉乘提醒', ev: 'A', note: '實車看過「…新店線的旅客，請在松…」和「下一站彰化，往海線…站換車。」；其他車站比照這個句型。' })]
     : [];
-  const safety = scroll(ctx, '※列車上全面禁止吸菸。　※Smoking is prohibited on the train.', {
-    label: '禁菸宣導',
-    ev: 'A',
-    note: '實車看過「※Smoking is proh…」，後半句和中文是補的。',
-  });
+  const [n1 = [], n2 = []] = notices(ctx, runNotices(ctx, 'EMU3000', 2)).map((p) => [p]);
+  const doors = notices(ctx, doorNotices(ctx, 'EMU3000'));
   switch (phase.kind) {
     case 'origin':
-      return [...here, ...info, ...late];
+      return [...here, ...doors, ...info, ...late];
     case 'depart':
       return next;
     case 'run':
-      return [...info, ...late, ...next, ...speed(ctx), safety];
+      return [...info, ...late, ...next, ...n1, ...speed(ctx), ...next, ...n2];
     case 'approach':
       return [...next, ...change];
     case 'stop':
-      return here;
+      return [...here, ...doors];
     default:
       return here;
   }
@@ -141,7 +161,7 @@ export const EMU3000 = {
     {
       id: 'current',
       name: '現行版',
-      about: '沒有三站圖，也沒有看到開門方向，資訊幾乎都靠跑馬燈。左邊白框是座席種類，依車廂自動換：3、7 車多功能，6 車商務艙，自由座照官方備註。「多功能」只有文字紀錄，沒看到實車畫面；RESERVED 以外的英文是推測。車廂號印在面板旁的飾板上，不是顯示出來的，所以畫面裡看不到。',
+      about: '沒有三站圖，也沒有看到開門方向，資訊幾乎都靠跑馬燈。左邊白框是座席種類，依車廂自動換：3、7 車多功能，6 車商務艙，自由座照官方備註，它的英文是推測。車廂號印在面板旁的飾板上，不是顯示出來的，所以畫面裡看不到。',
       plan,
     },
   ],

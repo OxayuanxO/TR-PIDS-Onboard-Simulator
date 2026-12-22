@@ -91,9 +91,9 @@ export function tripFromRecord(rec, stationOf) {
 
 export const LINE_NAMES = {
   1: ['山線', 'Mountain Line'],
-  2: ['海線', 'Coastal Line'],
+  2: ['海線', 'Coast Line'],
   3: ['成追線', 'Chengzhui Line'],
-  4: ['山海線', 'Mountain and Coastal Line'],
+  4: ['山海線', 'Mountain and Coast Line'],
 };
 
 /** 秒 → "HH:MM"，跨日取回 24 小時內 */

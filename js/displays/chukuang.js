@@ -6,6 +6,7 @@
 import { mix } from '../led/font.js';
 import { ticker } from './common.js';
 import { ckTicker } from './messages.js';
+import { allNotices, noticeMeta, wholeText } from './notices.js';
 
 const RED = [255, 62, 58];
 const LOOK = { panel: '#0b0708', off: '#1c1112', dot: 0.82, glow: 0.36 };
@@ -27,10 +28,13 @@ function scroll(ctx, text, extra) {
 
 const planFor = (w, safety, note) => (c) => {
   const ctx = { ...c, unitW: w };
-  return [
+  const loop = [
     scroll(ctx, ckTicker(ctx), { label: '列車資訊', ev: 'A', note: '「沿途停靠」列出全部的站。途中會不會拿掉已經過的站，還沒有看到。', sample: 5200 }),
     scroll(ctx, safety, { label: '安全宣導', ev: 'A', note, sample: 6400 }),
   ];
+  // 每輪完一次列車資訊，插一則共用的宣導
+  const extra = allNotices(ctx, 'CK').map((n) => scroll(ctx, wholeText(n), noticeMeta(n, 'CK')));
+  return extra.length ? extra.flatMap((page) => [...loop, page]) : loop;
 };
 
 function lamps(g, x) {
