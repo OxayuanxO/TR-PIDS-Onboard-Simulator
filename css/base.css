@@ -1,0 +1,17 @@
+/* 前台與後台共用：顏色與基本重設。藍皮普快的藍、莒光號的橘 */
+:root {
+  color-scheme: light dark;
+  --blue: #17406f;
+  --orange: #d9481c;
+  --mark: light-dark(#c83f15, #ff8a5e);
+  --sans: 'PingFang TC', 'Noto Sans TC', 'Microsoft JhengHei', system-ui, sans-serif;
+}
+:root[data-theme='light'] { color-scheme: light; }
+:root[data-theme='dark'] { color-scheme: dark; }
+
+* { box-sizing: border-box; min-width: 0; }
+[hidden] { display: none !important; }
+body { margin: 0; font: 16px/1.55 var(--sans); }
+button { font: inherit; cursor: pointer; }
+:focus-visible { outline: 3px solid var(--mark); outline-offset: 2px; }
+.unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

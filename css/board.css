@@ -1,0 +1,20 @@
+/* 前台：整個視窗就是車廂 */
+.board { position: relative; height: 100vh; height: 100dvh; overflow: hidden; background: #303337; outline: none; }
+.board.idle { cursor: none; }
+.scene, .scene svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.scene text { font-family: 'PingFang TC', 'Noto Sans TC', 'Microsoft JhengHei', Arial, sans-serif; }
+.lamp { fill: #2f4a3c; }
+.board[data-lamp='on'] .lamp { fill: #2bff7a; filter: drop-shadow(0 0 14px #2bff7a); }
+
+/* 觸控範圍比面板大一圈，手機上面板只有四十多像素高 */
+.panel { position: absolute; left: 50%; transform: translateX(-50%); touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.panel::before { content: ''; position: absolute; inset: -28px 0; }
+.panel canvas { position: relative; display: block; }
+
+/* 長按時面板下緣的進度線，前 0.4 秒不出現，免得一碰就露餡 */
+.hold { position: absolute; left: 0; right: 0; bottom: -5px; height: 3px; background: #ff8a5e; transform: scaleX(0); transform-origin: left; }
+.holding .hold { transform: scaleX(1); transition: transform 1.6s linear 0.4s; }
+
+.go { position: absolute; left: 50%; bottom: 12%; transform: translateX(-50%); min-height: 48px; padding: 0 28px; border: 0; border-radius: 6px; background: var(--orange); color: #fff; font-weight: 700; }
+.loading { position: absolute; inset: 0; margin: 0; display: grid; place-content: center; padding: 24px; text-align: center; color: #cfd6dd; font-size: 15px; }
+.loading.bad { background: var(--blue); color: #fff; }

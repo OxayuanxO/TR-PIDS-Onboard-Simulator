@@ -1,0 +1,451 @@
+// 後台：選車型、選車次、排路線、調設定、控制播放。
+//
+// 這裡不保留任何模擬狀態。所有改動都交給 session，畫面再依 session 重畫，
+// 所以在另一個視窗改設定，這裡也會跟著變。
+
+import { Matrix } from '../led/matrix.js';
+import { Painter } from '../led/painter.js';
+import { DISPLAYS } from '../displays/registry.js';
+import { EVIDENCE, nameOf, transfersOf } from '../displays/common.js';
+import { SEATS } from '../displays/emu3000.js';
+import { hhmm, SERVICES } from '../engine/trip.js';
+import { isoDate, stationNames, taipeiDate } from '../session.js';
+import { findTrains } from './trains.js';
+import { VIEW } from './view.js';
+
+const $ = (id) => document.getElementById(id);
+const el = (tag, props = {}, ...kids) => {
+  const n = Object.assign(document.createElement(tag), props);
+  n.append(...kids);
+  return n;
+};
+
+const PHASE_TEXT = {
+  origin: (n) => `${n}，待發`,
+  depart: (n) => `起步，往${n}`,
+  run: (n) => `行駛中，下一站${n}`,
+  approach: (n) => `接近${n}`,
+  stop: (n) => `停靠${n}`,
+  terminal: (n) => `終點${n}`,
+};
+const CUSTOM_CLASSES = { 1131: '', 1132: '', '110G': '（3000 型）', 1107: '', 1101: '', 1108: '（推拉式）', 1110: '', 1150: '' };
+const LIMIT = 80;
+
+const loadStyle = () =>
+  new Promise((done) => {
+    const link = el('link', { rel: 'stylesheet', href: new URL('../../css/control.css', import.meta.url).href, onload: done, onerror: done });
+    document.head.append(link);
+  });
+
+export async function createControl(session, root, { leave }) {
+  await loadStyle();
+  root.innerHTML = VIEW;
+  const { state, stations } = session;
+  let visible = false;
+
+  // ---- 只在相關資料變動時重畫 ----
+
+  const seen = new Map();
+  function when(name, key, draw) {
+    const now = JSON.stringify(key);
+    if (seen.get(name) === now) return;
+    seen.set(name, now);
+    draw();
+  }
+  /** 使用者正在輸入的欄位不要覆蓋 */
+  const put = (id, value) => {
+    const box = $(id);
+    if (box !== document.activeElement && box.value !== String(value)) box.value = value;
+  };
+
+  function update() {
+    if (!visible) return;
+    const { display, version, trip } = session;
+    const type = display.type;
+    const commuter = display.service === 'commuter';
+
+    for (const b of $('types').children) b.setAttribute('aria-pressed', b.dataset.type === type);
+    when('type', type, () => {
+      $('ver').replaceChildren(...display.versions.map((v) => el('option', { value: v.id, textContent: v.name })));
+      $('ver').disabled = display.versions.length < 2;
+      $('car').replaceChildren(...Array.from({ length: display.cars }, (_, i) => el('option', { value: i + 1, textContent: `${i + 1} 車` })));
+      $('side-wrap').hidden = !commuter;
+      $('seat-wrap').hidden = type !== 'EMU3000';
+      $('class-hint').textContent = commuter
+        ? `官方時刻表只寫「區間車」，沒有註明用哪一型車，所以每班區間車都能套用 ${type}。`
+        : '列出官方資料中由 EMU3000 行駛的自強號。';
+    });
+
+    put('ver', version.id);
+    put('car', state.car[type]);
+    for (const id of ['seat', 'delay', 'message', 'scroll', 'pace', 'approach', 'speed']) put(id, state[id]);
+    $(`side-${state.side}`).checked = true;
+    when('custom', state.custom, () => {
+      for (const id of ['from', 'to', 'via', 'time', 'no', 'cls']) put(`c-${id}`, state.custom[id]);
+    });
+    when('source', state.source, () => showTab(state.source));
+
+    const playing = session.playing();
+    $('play').textContent = playing ? '暫停' : '播放';
+    $('seek').min = session.phases[0].start;
+    $('seek').max = session.phases.at(-1).end - 1;
+
+    renderTrains();
+    when('stops', [session.trip.number, trip.stops.map((s) => [s.code, s.arr, s.dep, s.door]), session.path, commuter], renderStops);
+    shown = {};
+    if (session.fonts) {
+      layout();
+      renderGallery();
+    }
+  }
+  session.onChange(update);
+
+  // ---- 看板預覽與播放列 ----
+
+  let matrix;
+  let painter;
+  let panelOf;
+  let last = 0;
+  let shown = {};
+
+  function layout() {
+    const { panel } = session.display;
+    if (panelOf !== panel) {
+      panelOf = panel;
+      matrix = new Matrix(panel.w, panel.h);
+      painter = new Painter($('led-live'), matrix, panel.look);
+    }
+    painter.resize(Math.min($('led-live').parentElement.clientWidth - 24, 1080));
+  }
+
+  function frame(now) {
+    if (!visible) return;
+    requestAnimationFrame(frame);
+    if (now - last < 24) return;
+    last = now;
+    if (!session.fonts || panelOf !== session.display.panel) return;
+    const { pos, phase, time, ctx, page } = session.render(matrix);
+    painter.paint();
+    if (pos.n !== shown.n) {
+      $('phase').textContent = PHASE_TEXT[phase.kind](nameOf(session.trip.stops[phase.i]).zh);
+      markStops(phase.i);
+    }
+    if (page !== shown.page) {
+      const [name, about] = EVIDENCE[page.ev];
+      $('page').textContent = `${page.label}畫面`;
+      $('ev').textContent = `依據：${name}`;
+      $('ev-note').textContent = page.note ? `${about}。${page.note}` : `${about}。`;
+    }
+    if (ctx.clock !== shown.clock) $('clock').textContent = ctx.clock;
+    if (!dragging) $('seek').value = time;
+    shown = { n: pos.n, page, clock: ctx.clock };
+  }
+
+  // ---- 真實時刻表 ----
+
+  function renderTrains() {
+    const filter = { date: $('date').value.replaceAll('-', ''), query: $('q').value, any: $('any').checked, running: $('running').checked };
+    when('trains', [filter, session.display.type, session.record?.n, state.source], () => {
+      const list = findTrains(session, filter);
+      const name = (code) => nameOf(stations.get(code)).zh;
+      $('trains').replaceChildren(
+        ...list.slice(0, LIMIT).map(({ rec, time, board }) => {
+          const b = el(
+            'button',
+            { type: 'button', onclick: () => session.chooseTrain(rec, filter.date) },
+            el('b', { textContent: rec.n }),
+            el(
+              'span',
+              {},
+              `${name(rec.s[0][0])}往${name(rec.s.at(-1)[0])}`,
+              el('small', { textContent: `${SERVICES[rec.c]?.[0] ?? '列車'}，停 ${rec.s.length} 站${board ? `，${name(board.code)}開車時間` : ''}` }),
+            ),
+            el('time', { textContent: hhmm(time * 30) }),
+          );
+          b.setAttribute('aria-current', session.record === rec);
+          return el('li', {}, b);
+        }),
+      );
+      const { dates } = session.timetable.meta;
+      $('count').textContent = !dates.includes(filter.date)
+        ? `這一天沒有資料，可選 ${isoDate(dates[0])} 到 ${isoDate(dates.at(-1))}。`
+        : !list.length
+          ? '沒有符合的班次。換個車次、站名，或勾選「不限車種」。'
+          : list.length > LIMIT
+            ? `共 ${list.length} 班，先列出 ${LIMIT} 班。輸入車次或站名可縮小範圍。`
+            : `共 ${list.length} 班。`;
+    });
+  }
+
+  // ---- 自訂路線 ----
+
+  function submitCustom(event) {
+    event.preventDefault();
+    const next = { ...state.custom };
+    for (const id of ['from', 'to', 'via', 'time', 'no', 'cls']) next[id] = $(`c-${id}`).value.trim();
+    next.time ||= '08:00';
+    next.no ||= '8888';
+    const { path, error, field } = session.planCustom(next);
+    $('c-error').hidden = !error;
+    $('c-error').textContent = error ?? '';
+    if (error) return $(`c-${field}`).focus();
+    next.skips = next.skips.filter((code) => path.includes(code));
+    session.change(() => {
+      state.source = 'custom';
+      state.custom = next;
+    }, { at: { n: 0 } });
+  }
+
+  const setSkips = (skips) => session.change(() => (state.custom.skips = skips));
+
+  /** 對號列車常停的站，當作「大站」 */
+  let major;
+  function majorStations() {
+    if (major) return major;
+    const served = new Map();
+    for (const rec of session.timetable.trains) {
+      if (!rec.c.startsWith('11') || ['1131', '1132', '1150'].includes(rec.c)) continue;
+      for (const [code] of rec.s) served.set(code, (served.get(code) ?? 0) + 1);
+    }
+    major = new Set([...served].filter(([, n]) => n >= 20).map(([code]) => code));
+    return major;
+  }
+
+  // ---- 停靠站清單 ----
+
+  function renderStops() {
+    const { trip, path } = session;
+    const [a, b] = [trip.stops[0], trip.stops.at(-1)].map((s) => nameOf(s).zh);
+    $('trip-title').textContent = `${trip.number} 次${trip.service}，${a}往${b}，停 ${trip.stops.length} 站`;
+    $('custom-tools').hidden = !path;
+    const doors = session.display.service === 'commuter'; // 對號車的顯示器沒有開門側
+    for (const id of ['doors', 'door-hint']) $(id).hidden = !doors;
+    $('stops').classList.toggle('nodoor', !doors);
+    const codes = path ?? trip.stops.map((s) => s.code);
+    let cursor = 0; // 環島時起訖同站，不能用站碼反查，要依序對應
+    $('stops').replaceChildren(
+      ...codes.map((code, k) => {
+        const i = trip.stops[cursor]?.code === code ? cursor++ : -1;
+        const stop = trip.stops[i];
+        const n = nameOf(stop ?? stations.get(code));
+        const li = el('li', { className: stop ? '' : 'skip' });
+        if (stop) li.dataset.i = i;
+        const name = el('span', { className: 'name' });
+        if (path && k > 0 && k < codes.length - 1) {
+          const box = el('input', { type: 'checkbox', checked: !!stop, ariaLabel: `${n.zh}停車` });
+          box.onchange = () => setSkips(box.checked ? state.custom.skips.filter((c) => c !== code) : [...state.custom.skips, code]);
+          name.append(box);
+        }
+        const jump = () => session.goto(session.phases.findIndex((p) => p.i === i && p.kind !== 'depart' && (p.kind === 'approach' || i === 0)));
+        name.append(el('button', { type: 'button', className: 'st', disabled: !stop, onclick: jump }, n.zh, el('small', { textContent: n.en })));
+        li.append(name);
+        if (stop) {
+          li.append(el('time', { textContent: hhmm(i === 0 ? stop.dep : stop.arr) }));
+          if (doors) {
+            const side = stop.door === 'L' ? '左' : '右';
+            const door = el('button', { type: 'button', className: 'door', textContent: side, ariaLabel: `${n.zh}開門側：${side}` });
+            door.onclick = () => session.change(() => (state.doors[code] = session.doorOf(code) === 'L' ? 'R' : 'L'));
+            li.append(door);
+          }
+        }
+        return li;
+      }),
+    );
+  }
+
+  function markStops(at) {
+    const box = $('stops');
+    for (const li of box.children) {
+      if (li.dataset.i === undefined) continue;
+      const i = Number(li.dataset.i);
+      li.classList.toggle('past', i < at);
+      li.classList.toggle('here', i === at);
+      if (i !== at) continue;
+      const y = li.offsetTop - box.offsetTop;
+      if (y < box.scrollTop + 40 || y > box.scrollTop + box.clientHeight - 90) box.scrollTop = y - box.clientHeight / 3;
+    }
+  }
+
+  // ---- 所有畫面 ----
+
+  let galleryTimer;
+  function renderGallery() {
+    clearTimeout(galleryTimer);
+    galleryTimer = setTimeout(() => {
+      if (visible && session.fonts) when('gallery', [session.rev, $('pages').clientWidth], drawGallery);
+    }, 80);
+  }
+  function drawGallery() {
+    const { display, version, trip, phases } = session;
+    $('about').textContent = `${display.type}，${display.size}。${version.about}`;
+    // 挑一個有轉乘的中間站，才列得出最多種畫面
+    const mid = trip.stops.findIndex((s, i) => i > 0 && i < trip.stops.length - 1 && transfersOf(s).length);
+    const at = mid > 0 ? mid : 1;
+    const found = new Map();
+    phases.forEach((phase, n) => {
+      if (phase.i !== at && phase.kind !== 'origin' && phase.kind !== 'terminal') return;
+      let from = 0;
+      for (const page of session.pagesOf(n)) {
+        if (!found.has(page.label)) found.set(page.label, { page, phase, n, from });
+        from += page.ms;
+      }
+    });
+    const jobs = [];
+    $('pages').replaceChildren(
+      ...[...found.values()].map(({ page, phase, n, from }) => {
+        const canvas = el('canvas');
+        jobs.push([canvas, page, phase]);
+        const grade = el('i', { textContent: EVIDENCE[page.ev][0] });
+        grade.dataset.ev = page.ev;
+        const show = () => {
+          session.frozenAt = null;
+          session.goto(n, from + 1, false);
+        };
+        return el('li', {}, el('button', { type: 'button', onclick: show }, el('span', { className: 'lcd' }, canvas), el('b', {}, page.label, grade), page.note ? el('small', { textContent: page.note }) : ''));
+      }),
+    );
+    for (const [canvas, page, phase] of jobs) {
+      const m = new Matrix(display.panel.w, display.panel.h);
+      const p = new Painter(canvas, m, display.panel.look);
+      p.resize(canvas.parentElement.clientWidth - 16);
+      const ctx = session.context(phase);
+      page.draw(m, ctx, Math.min(page.ms * 0.5, page.fixed ? 4600 : 2500), 200);
+      m.noClip();
+      display.frame?.(m, ctx, 200);
+      p.paint();
+    }
+  }
+
+  // ---- 事件 ----
+
+  function showTab(name) {
+    for (const id of ['real', 'custom']) {
+      $(id).hidden = id !== name;
+      $(`tab-${id}`).setAttribute('aria-selected', id === name);
+      $(`tab-${id}`).tabIndex = id === name ? 0 : -1;
+    }
+  }
+
+  let dragging = false;
+  function bind() {
+    $('leave').onclick = leave;
+    $('full').onclick = () => {
+      // 全螢幕只能在點擊當下要求；不支援時看板本來就佔滿視窗
+      document.documentElement.requestFullscreen?.().catch(() => {});
+      leave();
+    };
+
+    $('types').onclick = (e) => {
+      const b = e.target.closest('button');
+      if (b && b.dataset.type !== state.type) session.setType(b.dataset.type, $('any').checked);
+    };
+    $('ver').onchange = (e) => session.change(() => (state.version[state.type] = e.target.value));
+
+    const step = (d) => session.goto(session.position().n + d);
+    const toggle = () => session.play(!session.playing());
+    $('play').onclick = toggle;
+    $('prev').onclick = () => step(-1);
+    $('next').onclick = () => step(1);
+    $('seek').onpointerdown = () => (dragging = true);
+    $('seek').onchange = () => (dragging = false);
+    $('seek').oninput = (e) => session.seek(Number(e.target.value));
+    addEventListener('pointerup', () => (dragging = false));
+    $('speed').onchange = (e) => {
+      const speed = e.target.value;
+      if (speed === 'live') session.frozenAt = null;
+      session.change(() => (state.speed = speed), speed === 'live' ? { on: true } : {});
+    };
+    $('ev').onclick = () => {
+      const note = $('ev-note');
+      note.hidden = !note.hidden;
+      $('ev').setAttribute('aria-expanded', !note.hidden);
+    };
+    document.addEventListener('keydown', (e) => {
+      if (!visible || e.ctrlKey || e.metaKey || e.altKey || e.target.closest?.('input, select, textarea, button')) return;
+      if (e.key === ' ') toggle();
+      else if (e.key === 'ArrowRight') step(1);
+      else if (e.key === 'ArrowLeft') step(-1);
+      else return;
+      e.preventDefault();
+    });
+
+    for (const id of ['date', 'running', 'any']) $(id).onchange = renderTrains;
+    $('q').oninput = renderTrains;
+    $('tab-real').onclick = () => showTab('real');
+    $('tab-custom').onclick = () => showTab('custom');
+    root.querySelector('.tabs').onkeydown = (e) => {
+      if (!['ArrowLeft', 'ArrowRight'].includes(e.key)) return;
+      const other = $('real').hidden ? 'real' : 'custom';
+      showTab(other);
+      $(`tab-${other}`).focus();
+    };
+    $('custom').onsubmit = submitCustom;
+    $('c-swap').onclick = () => {
+      [$('c-from').value, $('c-to').value] = [$('c-to').value, $('c-from').value];
+    };
+    $('s-all').onclick = () => setSkips([]);
+    $('s-major').onclick = () => setSkips(session.path.slice(1, -1).filter((c) => !majorStations().has(c)));
+    $('doors').onclick = () => {
+      const flip = (v) => (v === 'L' ? 'R' : 'L');
+      session.change(() => {
+        state.doorDefault = flip(state.doorDefault);
+        for (const code of Object.keys(state.doors)) state.doors[code] = flip(state.doors[code]);
+      });
+    };
+
+    $('car').onchange = (e) => session.change(() => (state.car[state.type] = Number(e.target.value)));
+    for (const r of document.getElementsByName('side')) r.onchange = () => session.change(() => (state.side = r.value));
+    for (const id of ['delay', 'scroll', 'pace', 'approach']) {
+      $(id).oninput = ({ target }) => {
+        const v = Number(target.value);
+        if (target.value === '' || !Number.isFinite(v)) return;
+        session.change(() => (state[id] = Math.min(Number(target.max), Math.max(Number(target.min), v))));
+      };
+      $(id).onblur = () => ($(id).value = state[id]);
+    }
+    for (const id of ['message', 'seat']) $(id).oninput = (e) => session.change(() => (state[id] = e.target.value));
+    $('reset').onclick = () => session.reset();
+
+    let resizeTimer;
+    new ResizeObserver(() => {
+      clearTimeout(resizeTimer);
+      resizeTimer = setTimeout(() => {
+        if (!visible || !session.fonts) return;
+        layout();
+        renderGallery();
+      }, 80);
+    }).observe(root);
+  }
+
+  function fill() {
+    $('types').replaceChildren(
+      ...DISPLAYS.map((d) => {
+        const b = el('button', { type: 'button', textContent: d.type });
+        b.dataset.type = d.type;
+        return b;
+      }),
+    );
+    $('seat').replaceChildren(...Object.entries(SEATS).map(([id, s]) => el('option', { value: id, textContent: s.ev === 'A' ? s.name : `${s.name}（英文是推測）` })));
+    $('c-cls').replaceChildren(...Object.entries(CUSTOM_CLASSES).map(([c, tail]) => el('option', { value: c, textContent: SERVICES[c][0] + tail })));
+    $('stations').replaceChildren(...stationNames(session).map((value) => el('option', { value })));
+    const { dates, source } = session.timetable.meta;
+    const [first, final] = [isoDate(dates[0]), isoDate(dates.at(-1))];
+    Object.assign($('date'), { min: first, max: final, value: isoDate(session.today()) });
+    const old = taipeiDate() > dates.at(-1);
+    $('source').textContent = `車站與時刻表：${source}，涵蓋 ${first} 到 ${final}。${old ? '資料已過期，顯示的是最後一天的班表。' : ''}`;
+  }
+
+  fill();
+  bind();
+  return {
+    toggle(on) {
+      if (on === visible) return;
+      visible = on;
+      if (!on) return;
+      if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+      update();
+      $('c-title').focus({ preventScroll: true });
+      requestAnimationFrame(frame);
+    },
+  };
+}
