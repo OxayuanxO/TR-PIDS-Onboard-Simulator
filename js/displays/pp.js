@@ -4,8 +4,8 @@
 // 比例來自拉正後的正面照片，以文字面板的一點為單位。
 
 import { bold, measure, mix } from '../led/font.js';
-import { nameOf, ticker, transfersOf } from './common.js';
-import { ppTicker } from './messages.js';
+import { nameOf, ticker } from './common.js';
+import { ppTicker, transferText } from './messages.js';
 
 const ORANGE = [255, 176, 40];
 const RED = [255, 60, 84];
@@ -78,16 +78,14 @@ function carBox(m, ctx, at, car) {
 function plan(ctx) {
   const { phase, trip } = ctx;
   const { zh, en } = nameOf(trip.stops[phase.i]);
-  const here = flip('本站', `本站：${zh}`, `This Stop:${en}`, { ev: 'A' });
-  const next = flip('下一站', `下一站：${zh}`, `Next Stop:${en}`, { ev: 'A', note: '中文是實車畫面；英文沒拍到，依「This Stop:Taoyuan」的寫法補上。' });
+  const here = flip('本站', `本站：${zh}`, `This stop:${en}`, { ev: 'A' });
+  const next = flip('下一站', `下一站：${zh}`, `Next stop:${en}`, { ev: 'A', note: '中文是實車畫面；英文沒拍到，依「This stop:Taoyuan」的寫法補上。' });
   const info = [
     scroll(ctx, ppTicker(ctx, 'zh'), { label: '中文跑馬燈', ev: 'A', note: '用不同班次拍到的片段拼成。' }),
     scroll(ctx, ppTicker(ctx, 'en'), { label: '英文跑馬燈', ev: 'A', note: '用不同班次拍到的片段拼成，中間幾個字是補的。' }),
   ];
-  const lines = transfersOf(trip.stops[phase.i]).map((t) => t[0].replace(/^往/, ''));
-  const change = lines.length
-    ? [scroll(ctx, `下一站${zh}，往${lines.join('或')}的旅客請在本站換車。`, { label: '轉乘', ev: 'A', note: '實車拍到「…竹，往內灣線或六家線…」，前後文是補的。' })]
-    : [];
+  const text = transferText(trip.stops[phase.i]);
+  const change = text ? [scroll(ctx, text, { label: '轉乘', ev: 'A', note: '實車拍到「…竹，往內灣線或六家線…」，後半句比照 EMU3000。' })] : [];
   switch (phase.kind) {
     case 'origin':
       return [here, ...info];

@@ -38,6 +38,8 @@ test('舊版存下的設定可以讀，壞掉的欄位換成預設', () => {
   assert.deepEqual([s.custom.from, s.custom.cls, s.custom.skips], ['竹南', '1131', []]);
   assert.ok(!('多的' in s) && !('speed' in s));
   assert.deepEqual(clean('壞掉'), DEFAULTS);
+  assert.deepEqual(['reserved', 'free', 'business'].map((seat) => clean({ seat }).box), ['auto', 'free', 'business']); // 座席框的舊欄位
+  assert.equal(clean({ seat: 'free', box: 'auto' }).box, 'auto');
   assert.equal(clean({ play: { n: 1 }, mode: '亂寫', live: 3 }).play, null);
   assert.equal(clean({ mode: '亂寫' }).mode, 'timetable');
 });

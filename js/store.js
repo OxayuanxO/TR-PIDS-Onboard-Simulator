@@ -11,7 +11,7 @@ export const DEFAULTS = {
   mode: 'timetable', // tdx 即時位置 | timetable 依現在時刻對照表定時刻 | manual 手動按下一站
   car: { EMU900: 7, EMU3000: 5, EMU800: 8, PP: 10, CK: 4, TEMU1000: 8, TEMU2000: 1 },
   side: 'L',
-  seat: 'reserved',
+  box: 'auto', // EMU3000 座席框：auto 依車廂，或指定 reserved | multi | business | free
   delay: 0,
   message: '',
   scroll: 1,
@@ -44,6 +44,7 @@ export function clean(saved) {
     else if (isObject(was)) s[key] = isObject(now) ? { ...was, ...now } : was;
     else if (typeof now === typeof was) s[key] = now;
   }
+  if (!('box' in saved) && ['free', 'business'].includes(saved.seat)) s.box = saved.seat; // 舊版的欄位
   if (!MODES.includes(s.mode)) s.mode = DEFAULTS.mode;
   if (!Array.isArray(s.custom.skips)) s.custom.skips = [];
   return s;

@@ -4,7 +4,7 @@
 
 import { displayOf, renderFrame, unitOf, versionOf } from './displays/registry.js';
 import { buildPhases, hhmm, SERVICES, tripFromRecord } from './engine/trip.js';
-import { buildCustomStops, buildGraph, findRoute, SPEED_FACTOR } from './engine/route.js';
+import { buildCustomStops, buildGraph, findRoute, legKm, SPEED_FACTOR } from './engine/route.js';
 import * as playback from './engine/playback.js';
 import { nameOf } from './displays/common.js';
 import { clean } from './store.js';
@@ -14,7 +14,7 @@ export const taipeiDate = (now = Date.now()) => new Date(now + 8 * 3600e3).toISO
 export const isoDate = (d) => `${d.slice(0, 4)}-${d.slice(4, 6)}-${d.slice(6)}`;
 export const norm = (s) => s.trim().replaceAll('台', '臺').replace(/站$/, '');
 
-const COMMON = ['car', 'side', 'seat', 'delay', 'message', 'scroll', 'pace', 'approach', 'doorDefault', 'doors'];
+const COMMON = ['car', 'side', 'box', 'delay', 'message', 'scroll', 'pace', 'approach', 'doorDefault', 'doors'];
 const STALE = 30 * 60_000; // TDX 回報超過這麼久就不採用
 
 /**
@@ -169,12 +169,21 @@ export function createSession({ timetable, stationList, state, push, loadFonts, 
   s.cfg = () => ({
     car: state.car[s.display.type],
     side: s.display.facing ? state.side : 'L',
-    seat: state.seat,
+    box: state.box,
     delay: delay(),
     message: state.message,
     scroll: state.scroll,
   });
-  s.context = (phase) => ({ trip: s.trip, phase, cfg: s.cfg(), fonts: s.fonts, clock: hhmm(sec()) });
+  /** 行駛中的時速，由沿線里程和表定時刻推估。途中較快、起停較慢，所以比平均高一些 */
+  const speeds = new Map();
+  function kmh({ kind, i }) {
+    if (kind !== 'run') return null;
+    const [a, b] = [s.trip.stops[i - 1], s.trip.stops[i]];
+    const key = `${a.code}-${b.code}-${b.arr - a.dep}`;
+    if (!speeds.has(key)) speeds.set(key, Math.round(Math.min(125, (legKm(graph, stations, a.code, b.code) / (b.arr - a.dep)) * 3600 * 1.15)));
+    return speeds.get(key);
+  }
+  s.context = (phase) => ({ trip: s.trip, phase, cfg: s.cfg(), fonts: s.fonts, clock: hhmm(sec()), kmh: kmh(phase) });
   s.pagesOf = (n) => {
     if (!memo.has(n)) {
       const list = s.version.plan(s.context(s.phases[n]));

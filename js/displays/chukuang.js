@@ -9,9 +9,15 @@ import { ckTicker } from './messages.js';
 
 const RED = [255, 62, 58];
 const LOOK = { panel: '#0b0708', off: '#1c1112', dot: 0.82, glow: 0.36 };
-const SAFETY =
+/** 兩種外觀拍到的安全宣導不一樣 */
+const FIRE =
   '本車廂設置有滅火器,緊急時請依標示位置取用。This car is equipped with a fire extinguisher. ' +
   '緊急時請拉下車門旁把手,以人力開啟車門逃生。In case of emergency, pull the handle beside the door to escape from the train.';
+
+const HELP =
+  '警鈴響起或需要服務時，敬請旅客撥打02-2314-7808，以轉通知列車長處理。緊急時可開啟車門逃生（列車停止後，依車門旁標示操作），感謝您的配合。';
+const FIRE_NOTE = '拍到「…設置有滅火器,緊急時…標示位置取用。This …d with a fire exti…」和「…ape from the train…」，其餘是補的。';
+const HELP_NOTE = '拍到「…808，以轉通知列車長…」「…逃生（列車停止後，…」和「…的配合。」，其餘是補的。電話照車廂內的告示。';
 
 function scroll(ctx, text, extra) {
   const w = ctx.unitW ?? 160;
@@ -19,11 +25,11 @@ function scroll(ctx, text, extra) {
   return { ms: tk.ms, fixed: true, draw: (m, c, pt) => tk.draw(m, 0, pt, RED), ...extra };
 }
 
-const planFor = (w) => (c) => {
+const planFor = (w, safety, note) => (c) => {
   const ctx = { ...c, unitW: w };
   return [
     scroll(ctx, ckTicker(ctx), { label: '列車資訊', ev: 'A', note: '「沿途停靠」列出全部的站。途中會不會拿掉已經過的站，還沒有看到。', sample: 5200 }),
-    scroll(ctx, SAFETY, { label: '安全宣導', ev: 'A', note: '拍到「…設置有滅火器,緊急時…標示位置取用。This …d with a fire exti…」和「…ape from the train…」，其餘是補的。', sample: 6400 }),
+    scroll(ctx, safety, { label: '安全宣導', ev: 'A', note, sample: 6400 }),
   ];
 };
 
@@ -138,14 +144,14 @@ export const CK = {
       id: 'box',
       name: '箱型，圓窗',
       about: 'FPK10400、10500 型客車。車廂號在圓窗裡，文字窗上寬下窄。只有跑馬燈，不會顯示下一站。',
-      plan: planFor(160),
+      plan: planFor(160, FIRE, FIRE_NOTE),
       free: true,
     },
     {
       id: 'flush',
       name: '嵌入型，七段數字',
       about: 'FPK10600 型客車。直接嵌在牆板上，車廂號是七段數字，靠右。只有跑馬燈，不會顯示下一站。',
-      plan: planFor(144),
+      plan: planFor(144, HELP, HELP_NOTE),
       unit: flushUnit,
       free: true,
     },

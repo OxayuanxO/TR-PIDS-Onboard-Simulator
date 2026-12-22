@@ -12,36 +12,43 @@ export const displayEn = (code, en) => EN[code]?.en ?? en;
 
 /**
  * 轉乘資訊，自行整理，不是官方資料。
- * 每項是 [中文, 英文]。
+ * 每項是 [中文, 英文, 完整路線名?]。版面小的車型用前兩個，跑馬燈用完整路線名。
  */
 const HSR = ['高鐵', 'HSR'];
-const MRT = ['捷運', 'MRT'];
+const mrt = (full) => ['捷運', 'MRT', full];
+const LRT = ['輕軌', 'Light Rail', '高雄輕軌'];
 const line = (zh, en) => [zh, en];
+const TAIPEI = [HSR, mrt('捷運淡水信義線或板南線')];
+const KAOHSIUNG = mrt('高雄捷運紅線');
+const TAICHUNG = mrt('台中捷運綠線');
 export const TRANSFERS = {
   '0920': [line('宜蘭線', 'Yilan Line')],
-  '0980': [HSR, MRT],
-  '0990': [MRT],
-  1000: [HSR, MRT],
-  1001: [HSR, MRT], // 環島班次第二次停靠臺北用的代碼
-  1020: [HSR, MRT],
+  '0980': [HSR, mrt('捷運板南線')],
+  '0990': [mrt('捷運松山新店線')],
+  1000: TAIPEI,
+  1001: TAIPEI, // 環島班次第二次停靠臺北用的代碼
+  1020: [HSR, mrt('捷運板南線或環狀線')],
+  1070: [mrt('捷運三鶯線')],
   1193: [line('六家線', 'Liujia Line')],
   1194: [HSR],
-  1210: [line('內灣線', 'Neiwan Line')],
+  1210: [line('內灣線', 'Neiwan Line'), line('六家線', 'Liujia Line')],
   1250: [line('海線', 'Coastal Line')],
   3150: [HSR],
-  3270: [MRT],
-  3320: [MRT],
-  3340: [HSR, MRT],
+  3270: [TAICHUNG],
+  3320: [TAICHUNG],
+  3340: [HSR, TAICHUNG],
   3360: [line('海線', 'Coastal Line')],
   3430: [line('集集線', 'Jiji Line')],
   4270: [line('沙崙線', 'Shalun Line')],
   4272: [HSR],
-  4310: [MRT],
-  4320: [MRT],
-  4340: [HSR, MRT],
-  4400: [MRT],
-  7130: [line('往蘇澳', 'For Su’ao')],
+  4310: [KAOHSIUNG],
+  4320: [KAOHSIUNG],
+  4340: [HSR, KAOHSIUNG],
+  4370: [LRT],
+  4380: [LRT],
+  4400: [KAOHSIUNG],
+  4420: [LRT],
+  7130: [line('往蘇澳', 'For Su\'ao')],
   7330: [line('平溪線', 'Pingxi Line')],
-  7360: [line('平溪線', 'Pingxi Line'), line('深澳線', 'Shen’ao Line')],
+  7360: [line('平溪線', 'Pingxi Line'), line('深澳線', 'Shen\'ao Line')],
 };
-for (const list of Object.values(TRANSFERS)) for (const t of list) t[1] = t[1].replace('’', "'");

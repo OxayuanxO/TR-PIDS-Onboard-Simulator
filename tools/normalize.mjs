@@ -68,6 +68,12 @@ export function buildSegments(trains) {
   return out;
 }
 
+/** 備註裡的自由座車廂，例如「第9-11節車廂為自由座車廂」→ [9, 11]。暫停自由座的日子不會有這句 */
+export function freeCars(note = '') {
+  const m = /(\d+)(?:\s*[-~～至]\s*(\d+))?\s*節(?:車廂)?為自由座/.exec(note);
+  return m ? [Number(m[1]), Number(m[2] ?? m[1])] : null;
+}
+
 export function buildTimetable(byDate, stations) {
   const known = new Set(stations.map((s) => s.code));
   const dates = byDate.map((d) => d.date);
@@ -78,7 +84,8 @@ export function buildTimetable(byDate, stations) {
       const unknown = s.find(([code]) => !known.has(code));
       if (unknown) throw new Error(`${dates[day]} ${t.Train} 次停靠未知車站 ${unknown[0]}`);
       if (s.length < 2) continue;
-      const rec = { n: t.Train, c: t.CarClass, l: Number(t.Line) || 0, d: Number(t.LineDir) || 0, s };
+      const free = freeCars(t.Note);
+      const rec = { n: t.Train, c: t.CarClass, l: Number(t.Line) || 0, d: Number(t.LineDir) || 0, ...(free && { f: free }), s };
       const k = JSON.stringify(rec);
       if (!merged.has(k)) merged.set(k, { ...rec, days: new Array(dates.length).fill(0) });
       merged.get(k).days[day] = 1;

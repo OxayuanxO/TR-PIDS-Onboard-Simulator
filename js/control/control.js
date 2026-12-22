@@ -6,7 +6,7 @@
 import { createScreen } from '../screen.js';
 import { carsOf, DISPLAYS, renderFrame, sampleOf } from '../displays/registry.js';
 import { EVIDENCE, nameOf, transfersOf } from '../displays/common.js';
-import { SEATS } from '../displays/emu3000.js';
+import { SEATS, seatOf } from '../displays/emu3000.js';
 import { hhmm, SERVICES } from '../engine/trip.js';
 import { isoDate, stationNames, taipeiDate, taipeiSec } from '../session.js';
 import { actionOf, statusOf } from './status.js';
@@ -67,18 +67,22 @@ export async function createControl(session, root, { leave, keys, sync }) {
     when('type', type, () => {
       $('ver').replaceChildren(...display.versions.map((v) => el('option', { value: v.id, textContent: v.name })));
       $('ver').disabled = display.versions.length < 2;
-      $('car').replaceChildren(...carsOf(display).map((n) => el('option', { value: n, textContent: `${n} 車` })));
-      $('car-wrap').hidden = !!display.noCar;
       $('side-wrap').hidden = !display.facing;
-      $('seat-wrap').hidden = type !== 'EMU3000';
+      $('box-wrap').hidden = type !== 'EMU3000';
       $('class-hint').textContent = display.facing
         ? `官方時刻表只寫「區間車」，沒有註明用哪一型車，所以每班區間車都能套用 ${display.name}。`
         : `只列官方資料中的這個車種（${display.name}）。`;
     });
+    // 多功能、自由座是哪幾節，要看車型和班次
+    const notes = carsOf(display).map((n) => display.carNote?.(trip, n));
+    when('car', [type, notes], () =>
+      $('car').replaceChildren(...carsOf(display).map((n, i) => el('option', { value: n, textContent: `${n} 車${notes[i] ? `（${notes[i]}）` : ''}` }))),
+    );
+    when('box', [type, seatOf(trip, state.car[type])], () => ($('box').options[0].textContent = `依車廂（${SEATS[seatOf(trip, state.car[type])].zh}）`));
 
     put('ver', version.id);
     put('car', state.car[type]);
-    for (const id of ['seat', 'delay', 'message', 'scroll', 'pace', 'approach']) put(id, state[id]);
+    for (const id of ['box', 'delay', 'message', 'scroll', 'pace', 'approach']) put(id, state[id]);
     $('delay').disabled = state.mode === 'tdx'; // 誤點改用 TDX 回報的
     $(`side-${state.side}`).checked = true;
     when('custom', state.custom, () => {
@@ -424,7 +428,7 @@ export async function createControl(session, root, { leave, keys, sync }) {
       };
       $(id).onblur = () => ($(id).value = state[id]);
     }
-    for (const id of ['message', 'seat']) $(id).oninput = (e) => session.change(() => (state[id] = e.target.value));
+    for (const id of ['message', 'box']) $(id).oninput = (e) => session.change(() => (state[id] = e.target.value));
     $('reset').onclick = () => session.reset();
 
     let resizeTimer;
@@ -446,7 +450,7 @@ export async function createControl(session, root, { leave, keys, sync }) {
         return b;
       }),
     );
-    $('seat').replaceChildren(...Object.entries(SEATS).map(([id, s]) => el('option', { value: id, textContent: s.ev === 'A' ? s.name : `${s.name}（英文是推測）` })));
+    $('box').replaceChildren(el('option', { value: 'auto' }), ...Object.entries(SEATS).map(([value, s]) => el('option', { value, textContent: `固定${s.zh}` })));
     $('c-cls').replaceChildren(...Object.entries(CUSTOM_CLASSES).map(([c, tail]) => el('option', { value: c, textContent: SERVICES[c][0] + tail })));
     $('stations').replaceChildren(...stationNames(session).map((value) => el('option', { value })));
     const { dates, source } = session.timetable.meta;

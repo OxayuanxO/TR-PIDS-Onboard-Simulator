@@ -1,9 +1,9 @@
 // 車型登記處。新增車型：寫一個模組，加進這個陣列就好。
 //
-// 每個車型：{ type, name, classes[], cars, unit, fonts, size, frame?, versions[], facing?, doors?, noCar? }
+// 每個車型：{ type, name, classes[], cars, unit, fonts, size, frame?, versions[], facing?, doors?, carNote? }
 //            classes 是這個車型跑的車種代碼；cars 是車廂號清單或節數
 //            facing 表示裝在車門上方（分左右側），doors 表示畫面會用到開門側
-//            noCar 表示車廂號不在顯示器上
+//            carNote(trip, car) 是車廂選單裡的補充說明
 // 每個版本：{ id, name, about, plan(ctx) → pages, patch?(trip) → trip, unit?, free?, alert? }
 //            free 表示輪播不隨階段重來；alert = { every: 秒, page } 是定時插播
 // 每一頁：  { label, ev, note?, ms, fixed?, sample?, draw(surface, ctx, pageMs, animMs) }

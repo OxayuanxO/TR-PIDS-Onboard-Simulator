@@ -5,10 +5,12 @@ import { fitSlot } from '../js/displays/emu900.js';
 import { nameOf } from '../js/displays/common.js';
 import { measure, mix } from '../js/led/font.js';
 import { buildPhases, hhmm } from '../js/engine/trip.js';
-import { routeOf } from '../js/displays/messages.js';
+import { ckTicker, ppTicker, routeOf, transferText } from '../js/displays/messages.js';
+import { SEATS, seatOf } from '../js/displays/emu3000.js';
+import { TRANSFERS } from '../js/displays/names.js';
 import { fontsFor, realTrip, stationList, surfacesOf, timetable } from './helpers.mjs';
 
-const cfg = { car: 7, side: 'L', seat: 'reserved', delay: 0, message: '', scroll: 1 };
+const cfg = { car: 7, side: 'L', box: 'auto', delay: 0, message: '', scroll: 1 };
 
 async function scene(type, number, over = {}, versionId) {
   const display = DISPLAYS.find((d) => d.type === type);
@@ -20,7 +22,7 @@ async function scene(type, number, over = {}, versionId) {
   const fonts = await fontsFor(display.fonts);
   const phases = buildPhases(trip, { delay: (over.delay ?? 0) * 60 });
   const plan = (phase) => {
-    const ctx = { trip, phase, cfg: { ...cfg, ...over }, fonts, clock: hhmm(phase.start) };
+    const ctx = { trip, phase, cfg: { ...cfg, ...over }, fonts, clock: hhmm(phase.start), kmh: phase.kind === 'run' ? 105 : null };
     return { ctx, pages: version.plan(ctx) };
   };
   const paint = (kind, zh, label, ms = 10) => {
@@ -30,7 +32,7 @@ async function scene(type, number, over = {}, versionId) {
     assert.ok(page, `${kind} 沒有「${label}」，只有 ${pages.map((p) => p.label)}`);
     const surfaces = surfacesOf(unit);
     renderFrame(surfaces, display, ctx, [page], ms, ms);
-    return Object.assign(surfaces[0], { car: surfaces[1] });
+    return Object.assign(surfaces[0], { car: surfaces[1], ms: page.ms });
   };
   return { display, version, unit, trip, phases, plan, paint };
 }
@@ -121,6 +123,52 @@ test('EMU3000：捲動時沒有時鐘，靜態頁有；誤點才出現延誤頁'
   assert.ok(labels(await scene('EMU3000', '285', { delay: 5 })).includes('延誤'));
 });
 
+test('EMU3000 座席框：3、7 車多功能，6 車商務艙，自由座照官方備註', async () => {
+  const kinds = (trip) => Array.from({ length: 12 }, (_, i) => seatOf(trip, i + 1));
+  const [R, M, B, F] = ['reserved', 'multi', 'business', 'free'];
+  assert.deepEqual(kinds({ carClass: '110G', free: [9, 11] }), [R, R, M, R, R, B, M, R, F, F, F, R]);
+  assert.deepEqual(kinds({ carClass: '110G', free: [9, 9] }), [R, R, M, R, R, B, M, R, F, R, R, R]);
+  assert.deepEqual(kinds({ carClass: '110K', free: null }), [R, R, M, R, R, R, M, R, R, R, R, R]);
+  // 四種框畫出來都不一樣；指定座席框時不看車廂
+  const box = async (over) => {
+    const m = (await scene('EMU3000', '285', over)).paint('stop', null, '本站');
+    return m.dump().split('\n').map((r) => r.slice(0, 64)).join('\n');
+  };
+  const all = await Promise.all(Object.keys(SEATS).map((k) => box({ box: k })));
+  assert.equal(new Set(all).size, 4);
+  assert.equal(await box({ car: 3 }), all[Object.keys(SEATS).indexOf(M)]);
+  assert.equal(await box({ car: 6 }), all[Object.keys(SEATS).indexOf(B)]);
+  assert.equal(await box({ car: 3, box: R }), all[0]);
+});
+
+test('EMU900 轉乘頁：兩條支線的英文也放得下', async () => {
+  const s = await scene('EMU900', '1222');
+  const page = s.plan(s.phases.find((p) => p.kind === 'approach' && nameOf(s.trip.stops[p.i]).zh === '板橋')).pages.find((p) => p.label === '轉乘');
+  const f = await fontsFor(s.display.fonts);
+  for (const [code, list] of Object.entries(TRANSFERS)) {
+    const ctx = { trip: { stops: [{ code, zh: '', en: '' }] }, phase: { i: 0 }, fonts: f };
+    const m = surfacesOf(s.unit)[0];
+    const right = [];
+    page.draw(new Proxy(m, { get: (o, k) => (k === 'text' ? (font, text, x, ...rest) => (right.push(x + measure(font, text)), o.text(font, text, x, ...rest)) : o[k]) }), ctx, 0);
+    for (const x of right) assert.ok(x <= 288, `${code} ${list.map((t) => t[1])} 超出 ${x - 288} 點`);
+  }
+});
+
+test('轉乘句：路線名寫全名，兩條線用「或」連接', () => {
+  const at = (code) => transferText(stationList.find((s) => s.code === code));
+  assert.equal(at('0990'), '下一站松山，往捷運松山新店線的旅客，請在松山站換車。');
+  assert.match(at('1210'), /^下一站新竹，往內灣線或六家線的旅客/); // PP 自強實車畫面
+  assert.match(at('3360'), /^下一站彰化，往海線的旅客，請在彰化站換車。$/); // EMU3000 實車畫面
+  assert.equal(at('1100'), '');
+});
+
+test('實車核對：PP 和莒光號的句子', () => {
+  const ctx = (n) => ({ trip: realTrip(n), phase: { kind: 'origin', i: 0 }, cfg });
+  assert.match(ppTicker(ctx('277'), 'zh'), /斗六、斗南，祝您旅途愉快$/);
+  assert.match(ckTicker(ctx('554')), /^本列車為第554次,莒光號,海線,/);
+  assert.match(ckTicker(ctx('554')), /,新城\(太魯閣\),/);
+});
+
 test('所有站名的字都在字庫裡，而且塞得進站名格', async () => {
   const f = await fontsFor(['zh16', 'zh24', 'ming24', 'vga16', 'slot', 'slotn']);
   const used = new Set(timetable.trains.flatMap((t) => t.s.map(([code]) => code)));
@@ -144,6 +192,9 @@ test('走哪條線：直達車也判斷得出來', () => {
   assert.equal(via('0900', '7190', '7130'), undefined); // 只到蘇澳新
   assert.equal(routeOf({ line: 1, stops: [{ code: '1000' }, { code: '3300' }] })[0], '山線');
   assert.equal(routeOf(realTrip('217'))[0], '北迴線');
+  // 同時走北迴線和山海線的車，實車寫的是山線或海線
+  assert.equal(routeOf(realTrip('273'))[0], '山線');
+  assert.equal(routeOf(realTrip('285'))[0], '海線');
 });
 
 test('PP 自強：車廂號在另一塊面板，本站頁往上捲成英文', async () => {
@@ -172,6 +223,17 @@ test('太魯閣號雙列：上排左紅右綠，下排橘字，不互相蓋到',
   assert.deepEqual(colors(m, 0, 216, 16, 32), ['255,146,40']);
   const en = s.paint('run', null, '往向、下一站（英文）', 8800);
   assert.deepEqual(colors(en, 114, 216, 0, 16), ['96,222,40']);
+});
+
+test('太魯閣號：中文念完，英文緊接著進來，畫面不會跳', async () => {
+  for (const [version, zh, en] of [['current', '往向、下一站', '往向、下一站（英文）'], ['single', '中文大字', '英文大字']]) {
+    const s = await scene('TEMU1000', '217', {}, version);
+    // 上排的語言各自輪換，只比下排。中文頁的最後一格比英文頁的第一格早一點，差一個點
+    const text = (m, from, to) => m.dump().split('\n').slice(16).map((r) => r.slice(from, to)).join('\n');
+    const { ms } = s.paint('run', null, zh, 0);
+    assert.equal(text(s.paint('run', null, zh, ms - 0.01), 1), text(s.paint('run', null, en, 0), 0, -1), version);
+    assert.ok(colors(s.paint('run', null, en, 0), 0, 150, 16, 32).length, '前一句的尾巴還在');
+  }
 });
 
 test('普悠瑪號：停站顯示本側開門，行駛中顯示下一站與終點', async () => {

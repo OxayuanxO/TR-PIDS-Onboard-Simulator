@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildSegments, buildStations, buildTimetable, normalizeStops, toSec } from '../tools/normalize.mjs';
+import { buildSegments, buildStations, buildTimetable, freeCars, normalizeStops, toSec } from '../tools/normalize.mjs';
 import { SERVICES } from '../js/engine/trip.js';
 import { codeOf, graph, stations, timetable } from './helpers.mjs';
 
@@ -31,6 +31,17 @@ test('只有部分日期行駛的班次會標出日期', () => {
   assert.equal(trains[0].run, undefined);
   assert.equal(trains[1].run, '10');
   assert.throws(() => buildTimetable([{ date: '1', trains: [{ ...tr('3'), TimeInfos: [T('Z', 1, '08:00:00', '08:00:00')] }] }], st), /未知車站 Z/);
+});
+
+test('自由座車廂從官方備註讀出來', () => {
+  assert.deepEqual(freeCars('每日行駛。本班次第6節為騰雲座艙、9-11節車廂為自由座車廂，非持本班次車票旅客，請勿搭乘。'), [9, 11]);
+  assert.deepEqual(freeCars('本班次第6節為騰雲座艙、第9節為自由座車廂'), [9, 9]);
+  assert.deepEqual(freeCars('本班次第9~11節車廂為自由座車廂'), [9, 11]);
+  assert.equal(freeCars('※12/24-12/28暫停自由座服務，改於乘車當日限量發售無座票。 第6節騰雲座艙，為本公司公告指定'), null);
+  assert.equal(freeCars(), null);
+  const free = timetable.trains.filter((t) => t.f);
+  assert.ok(free.length > 20);
+  for (const t of free) assert.ok(t.c.startsWith('110') && t.f[0] >= 8 && t.f[1] <= 12, t.n);
 });
 
 test('產出的時刻表完整：站碼都認得、時刻不倒退', () => {

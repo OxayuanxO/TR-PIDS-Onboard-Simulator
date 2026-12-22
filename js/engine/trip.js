@@ -1,9 +1,10 @@
 // 行程與階段。全部是純函式：給定行程與時刻，就能算出列車處在哪個階段。
 //
 // Trip = {
-//   number, service, serviceEn, line, stops: [{ code, zh, en, arr, dep, door }], custom
+//   number, carClass, service, serviceEn, line, free, stops: [{ code, zh, en, arr, dep, door }]
 // }
 // arr / dep 是表定時刻，單位為當日 0 時起算的秒數，跨日會超過 86400。
+// free 是自由座車廂的範圍 [起, 迄]，出自官方備註，沒有就是 null。
 // door 是停靠時開門的那一側：'L' 或 'R'，以行進方向為準。
 
 /** 車種代碼 → 車種名稱。英文只收在車內畫面上看過或官方通用的寫法。 */
@@ -83,6 +84,7 @@ export function tripFromRecord(rec, stationOf) {
     service,
     serviceEn,
     line: rec.l,
+    free: rec.f ?? null,
     stops: rec.s.map(([code, a, d]) => ({ ...stationOf(code), arr: a * 30, dep: d * 30, door: 'L' })),
   };
 }

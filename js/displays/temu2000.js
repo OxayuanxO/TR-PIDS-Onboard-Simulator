@@ -221,6 +221,55 @@ function picture(g) {
   g.restore();
 }
 
+/** 前方展望：畫面比面板窄，左右留邊。實車播車頭攝影機的即時影像，這裡改用重畫的插圖 */
+function frontView(g, pt) {
+  const [x0, x1, top, horizon] = [150, 1450, 240, 520];
+  const cx = (x0 + x1) / 2;
+  g.save();
+  g.beginPath();
+  g.rect(x0, top, x1 - x0, H - top);
+  g.clip();
+  const sky = g.createLinearGradient(0, top, 0, horizon);
+  sky.addColorStop(0, '#8fb4cc');
+  sky.addColorStop(1, '#dfe7e6');
+  g.fillStyle = sky;
+  g.fillRect(x0, top, x1 - x0, horizon - top);
+  g.fillStyle = '#5b6f4a';
+  g.fillRect(x0, horizon, x1 - x0, H - horizon);
+  const quad = (color, ...pts) => {
+    g.fillStyle = color;
+    g.beginPath();
+    pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y)));
+    g.fill();
+  };
+  quad('#42603f', [x0, horizon], [x0, 440], [430, 470], [620, horizon]);
+  quad('#4a6946', [x1, horizon], [x1, 410], [1160, 460], [930, horizon]);
+  quad('#8b8378', [cx - 14, horizon], [cx + 14, horizon], [cx + 620, H], [cx - 620, H]);
+  // 深度 d 處的物件，畫面上離地平線 480/d
+  const move = (pt / 1000) * 5;
+  const depth = (k, step) => 1 + k * step - (move % step);
+  for (let k = 26; k >= 0; k--) {
+    const d = depth(k, 0.5);
+    if (d < 0.9) continue;
+    const [y, h] = [horizon + 480 / d, 26 / d];
+    quad('#5e574e', [cx - 380 / d, y], [cx + 380 / d, y], [cx + 396 / d, y + h], [cx - 396 / d, y + h]);
+  }
+  for (const s of [-1, 1]) quad('#d5d6d3', [cx + s * 2, horizon], [cx + s * 4, horizon], [cx + s * 262, H], [cx + s * 236, H]);
+  g.strokeStyle = '#4b5057';
+  for (let k = 6; k >= 0; k--) {
+    const d = depth(k, 5);
+    if (d < 0.7) continue;
+    const [x, y] = [cx - 640 / d, horizon + 480 / d];
+    g.lineWidth = 26 / d;
+    g.beginPath();
+    g.moveTo(x, y);
+    g.lineTo(x, y - 1100 / d);
+    g.lineTo(cx, y - 1040 / d);
+    g.stroke();
+  }
+  g.restore();
+}
+
 // ---- 頁面 ----
 
 const TURN = 6000;
@@ -257,12 +306,23 @@ const arrival = {
 const notice = {
   label: '設施說明',
   ev: 'A',
-  note: '實車拍到黑底綠字「本列車於第3車…及自動販賣機，歡迎多加利用」，中間幾個字看不清楚，這裡略過。',
+  note: '實車拍到黑底綠字「本列車於第3車位／設…及自動／販賣機，歡迎多加利用」，「設」後面約五個字被蓋住，這裡略過。',
   ms: 7000,
   draw({ g }) {
     g.fillStyle = '#04060a';
     g.fillRect(0, 0, W, H);
-    ['本列車於第3車', '設有自動販賣機，', '歡迎多加利用'].forEach((text, i) => line(g, text, 90, 1510, 310 + i * 260, 196, GREEN, { align: 'left' }));
+    ['本列車於第3車位', '設有自動', '販賣機，歡迎多加利用'].forEach((text, i) => line(g, text, 90, 1510, 310 + i * 260, 196, GREEN, { align: 'left' }));
+  },
+};
+
+const front = {
+  label: '前方展望',
+  ev: 'A',
+  note: '實車播的是車頭攝影機的即時影像，拍到的是夜間。這裡是重畫的插圖。',
+  ms: 9000,
+  draw({ g }, ctx, pt, at) {
+    header(g, ctx, at);
+    frontView(g, pt);
   },
 };
 
@@ -273,6 +333,7 @@ function plan(ctx) {
         page(ctx, next, 'zh', { label: '下一站', ev: 'A', sample: 5200 }),
         page(ctx, (g) => picture(g), 'en', { label: '列車照片', ev: 'A', note: '實車播放照片，這裡是重畫的插圖。', sample: 5200 }),
         page(ctx, next, 'en', { label: '下一站（英文）', ev: 'A', sample: 8600 }),
+        front,
         notice,
       ];
     case 'depart':

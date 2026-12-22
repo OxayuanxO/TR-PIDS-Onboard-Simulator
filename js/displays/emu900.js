@@ -176,10 +176,12 @@ const PAGES = {
     note: '有紀錄提到會顯示轉乘資訊，文字顏色有橘色和紅色兩種說法，版面是比照其他頁補的。',
     ms: 5000,
     draw(m, ctx) {
-      const { zh16, vga16 } = ctx.fonts;
+      const { zh16, vga16, sans14, sans10 } = ctx.fonts;
       const list = transfersOf(ctx.trip.stops[ctx.phase.i]);
+      const en = `Transfer: ${list.map((t) => t[1]).join(', ')}`;
+      const f = [vga16, sans14].find((k) => measure(mix(k), en) <= 246) ?? sans10; // 兩條支線的英文很長
       m.text(mix(vga16, zh16), `轉乘 ${list.map((t) => t[0]).join('、')}`, 40, 0, ORANGE);
-      m.text(mix(vga16), `Transfer: ${list.map((t) => t[1]).join(', ')}`, 40, 16, ORANGE);
+      m.text(mix(f), en, 40, f === sans10 ? 20 : 16, ORANGE);
     },
   },
   trialNext: {

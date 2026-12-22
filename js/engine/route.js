@@ -54,6 +54,19 @@ export function findRoute(graph, points) {
   return path.length > 1 ? path : null;
 }
 
+const RAD = Math.PI / 180;
+/** 兩站之間沿線的里程（公里）。把沿途各站的座標連起來算，彎道會略短；找不到路就是 0 */
+export function legKm(graph, stations, from, to) {
+  const path = findPath(graph, from, to) ?? [];
+  let km = 0;
+  for (let i = 1; i < path.length; i++) {
+    const [a, b] = [stations.get(path[i - 1]), stations.get(path[i])];
+    const x = (b.lon - a.lon) * Math.cos(((a.lat + b.lat) / 2) * RAD);
+    km += Math.hypot(x, b.lat - a.lat) * RAD * 6371;
+  }
+  return km;
+}
+
 const round30 = (s) => Math.round(s / 30) * 30;
 
 /** 對號車比區間車快的比例，用官方班次校正過（見 tests/route.test.mjs） */

@@ -102,7 +102,7 @@ export const VIEW = `
       <label><input type="radio" name="side" value="L" id="side-L"> 左側，列車往右開</label>
       <label><input type="radio" name="side" value="R" id="side-R"> 右側，列車往左開</label>
     </fieldset>
-    <label id="seat-wrap">座席框 <select id="seat"></select></label>
+    <label id="box-wrap">座席框 <select id="box"></select></label>
     <label>誤點 <span class="unit"><input type="number" id="delay" min="0" max="300" step="1" inputmode="numeric"> 分鐘</span></label>
     <label>自訂跑馬燈 <input id="message" maxlength="200" placeholder="留空就用列車資訊" autocomplete="off"></label>
     <label>捲動速度 <input type="range" id="scroll" min="0.4" max="2" step="0.1"></label>

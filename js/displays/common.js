@@ -18,14 +18,21 @@ export const blink = (ms, period = 1000, duty = 0.6) => ms % period < period * d
 /** 只有一塊面板、沒有箱體的顯示器 */
 export const strip = (w, h, look) => ({ w, h, panels: [{ x: 0, y: 0, w, h, pitch: 1, look }] });
 
-/** 跑馬燈：從右端捲入，到完全捲出為一輪 */
-export function ticker(font, text, x0, x1, speed) {
+/**
+ * 跑馬燈：從右端捲入，到完全捲出為一輪。
+ * 有些車型兩句之間不等前一句捲完：before 是前一句，還在畫面上往左走；
+ * joined 表示下一句緊接著進來，這一頁就提早結束。gap 是兩句的間隔。
+ */
+export function ticker(font, text, x0, x1, speed, { before = '', joined = false, gap = 0 } = {}) {
   const w = measure(font, text);
+  const lead = before && measure(font, before) + gap;
   return {
-    ms: ((x1 - x0 + w) / speed) * 1000,
+    ms: ((joined ? w + gap : x1 - x0 + w) / speed) * 1000,
     draw(m, y, pt, color, h = font.h) {
+      const x = x1 - Math.floor((pt / 1000) * speed);
       m.clip(x0, y, x1, y + h);
-      m.text(font, text, x1 - Math.floor((pt / 1000) * speed), y, color);
+      if (before) m.text(font, before, x - lead, y, color);
+      m.text(font, text, x, y, color);
       m.noClip();
     },
   };

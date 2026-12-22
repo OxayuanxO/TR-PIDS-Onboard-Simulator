@@ -1,7 +1,7 @@
 // 跑馬燈文案。實車影片只拍到片段，拍到的字照用，其餘依台鐵慣用語補齊。
 
 import { LINE_NAMES, hhmm } from '../engine/trip.js';
-import { nameOf } from './common.js';
+import { nameOf, transfersOf } from './common.js';
 
 const lastOf = (trip) => trip.stops[trip.stops.length - 1];
 
@@ -38,7 +38,7 @@ export function expressInfo(ctx, lang) {
   const dest = nameOf(lastOf(trip));
   const from = phase.kind === 'origin' || phase.kind === 'stop' ? phase.i + 1 : phase.i;
   const rest = trip.stops.slice(from);
-  const line = LINE_NAMES[trip.line];
+  const line = routeOf(trip);
   if (lang === 'zh') {
     const via = line ? `經由${line[0]}，` : '';
     return (
@@ -48,9 +48,16 @@ export function expressInfo(ctx, lang) {
   }
   const via = line ? ` along ${line[1]}` : '';
   return (
-    `This is train ${trip.number}${via} bound for ${dest.en},${trip.serviceEn}, ` +
+    `Welcome on board, train number ${trip.number} bound for ${dest.en},${trip.serviceEn}${via}, ` +
     `we will stop at ${rest.map((s) => `${nameOf(s).en}(${hhmm(s.arr)})`).join('、')}.`
   );
+}
+
+/** 轉乘提醒的整句。EMU3000 和 PP 自強都拍到「往…的旅客」這種寫法 */
+export function transferText(stop) {
+  const lines = transfersOf(stop).map(([zh, , full]) => (full ?? zh).replace(/^往/, ''));
+  const { zh } = nameOf(stop);
+  return lines.length ? `下一站${zh}，往${lines.join('或')}的旅客，請在${zh}站換車。` : '';
 }
 
 export const delayText = (min) => `目前延遲:${min}分鐘。Delay:${min} minutes.`;
@@ -62,8 +69,12 @@ const isNorthLink = (n) => n >= 7000 && n <= 7110; // 花蓮到永樂
 const isTaitung = (n) => n >= 6000 && n <= 6250; // 臺東到吉安
 const isSouthLink = (n) => n >= 5130 && n <= 5240; // 加祿到康樂
 
-/** 這班車走哪條線：北迴線、南迴線、山線、海線。都沒有就是 null。 */
+/**
+ * 這班車走哪條線：山線、海線、北迴線、南迴線。都沒有就是 null。
+ * 同時走北迴線和山線的車，車內寫的是山線（太魯閣「往田中經山線」），所以山海線優先。
+ */
 export function routeOf(trip) {
+  if (trip.line === 1 || trip.line === 2) return LINE_NAMES[trip.line];
   const codes = trip.stops.map(num);
   if (codes.some(isSouthLink)) return ['南迴線', 'South Link Line'];
   for (let i = 1; i < codes.length; i++) {
@@ -100,7 +111,7 @@ export function ppTicker(ctx, lang) {
   if (lang === 'zh') {
     return (
       `各位旅客您好：歡迎您的光臨，本列車是${trip.number}次，${via ? `經由${via[0]}` : ''}開往${dest.zh}站的${trip.service}，` +
-      `沿途停靠${names.map((n) => n.zh).join('、')}等站。祝您旅途愉快`
+      `沿途停靠${names.map((n) => n.zh).join('、')}，祝您旅途愉快`
     );
   }
   return (
@@ -114,7 +125,7 @@ export function ckTicker(ctx) {
   if (custom(ctx)) return custom(ctx);
   const { trip } = ctx;
   const via = routeOf(trip);
-  const names = trip.stops.slice(1).map((s) => nameOf(s).zh);
+  const names = trip.stops.slice(1).map((s) => (s.code === '7030' ? '新城(太魯閣)' : nameOf(s).zh)); // 車上寫全名
   return `本列車為第${trip.number}次,${trip.service},${via ? `${via[0]},` : ''}終點站:${names.at(-1)},沿途停靠:${names.join(',')}。　歡迎搭乘, 祝旅途愉快!`;
 }
 
@@ -128,11 +139,11 @@ export function tarokoTicker(ctx, lang, single) {
   const [zh, en] = serviceOf(trip);
   if (single) {
     return lang === 'zh'
-      ? `歡迎您的光臨! 本列車是${trip.number} 次, ${zh}, ${via ? `經由${via[0]}` : ''}開往${dest.zh}, 沿途停靠 ${names.map((n) => n.zh).join(', ')}, 祝您旅途愉快。`
-      : `Welcome on board. This train, number ${trip.number} is bound for ${dest.en}${via ? `, via ${via[1]}` : ''}. We will stop at ${enList(names.map((n) => n.en))}. We wish you a pleasant journey.`;
+      ? `歡迎您的光臨! 本列車是${trip.number} 次, ${zh}, ${via ? `經由${via[0]}` : ''}開往${dest.zh}, 沿途停靠${names.map((n) => n.zh).join('、')}, 祝您旅途愉快。`
+      : `Welcome on board. This train, number ${trip.number} is bound for ${dest.en}${via ? `, via ${via[1]}` : ''}. We will stop at ${enList(names.map((n) => n.en))}. We wish you a pleasant journey`;
   }
   return lang === 'zh'
-    ? `歡迎您的光臨!本列車是${trip.number} 次,沿途停靠： ${names.map((n) => n.zh).join('、')}等站，祝您旅途愉快。`
+    ? `歡迎您的光臨!本列車是${trip.number} 次,沿途停靠： ${names.map((n) => n.zh).join('、')}站,祝您旅途愉快。`
     : `Welcome on board. This ${en} train, number ${trip.number}, We will stop at ${enList(names.map((n) => n.en))}.`;
 }
 

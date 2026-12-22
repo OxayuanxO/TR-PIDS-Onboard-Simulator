@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildCustomStops, findRoute, SPEED_FACTOR } from '../js/engine/route.js';
+import { buildCustomStops, findRoute, legKm, SPEED_FACTOR } from '../js/engine/route.js';
 import { codeOf, graph, stations, timetable } from './helpers.mjs';
 
 const route = (...names) => findRoute(graph, names.map(codeOf))?.map((c) => stations.get(c).zh);
@@ -27,6 +27,11 @@ test('取消停靠的站不出現，時刻遞增', () => {
   assert.equal(fast.length, 2);
   assert.ok(fast[1].arr < all.at(-1).arr);
   for (let i = 1; i < all.length; i++) assert.ok(all[i].arr > all[i - 1].dep);
+});
+
+test('沿線里程：臺北到臺中官方里程約 165 公里，估算只會略短', () => {
+  const km = legKm(graph, stations, codeOf('臺北'), codeOf('臺中'));
+  assert.ok(km > 165 * 0.92 && km < 165, km);
 });
 
 test('估計時間貼近官方班次', () => {

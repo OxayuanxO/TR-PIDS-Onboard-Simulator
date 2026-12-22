@@ -2,24 +2,38 @@
 // 左 64×32 座席框（反白），右 224×32 主文字 24 點，右上角 8×16 時鐘。
 
 import { mix, measure } from '../led/font.js';
-import { blink, nameOf, ticker, transfersOf, strip } from './common.js';
-import { delayText, expressInfo } from './messages.js';
+import { blink, nameOf, ticker, strip } from './common.js';
+import { delayText, expressInfo, transferText } from './messages.js';
 
 const WHITE = [250, 238, 255];
 const X0 = 66;
 const W = 288;
 
-/** 座席框文字。只有對號座在畫面上看過。 */
+/**
+ * 座席框文字。對號座中英文、自由座中文看過實車畫面；商務艙看過車外側牆，
+ * 多功能只有文字紀錄。其餘英文是推測。
+ */
 export const SEATS = {
-  reserved: { name: '對號座', zh: '對號座', en: ['RESERVED'], ev: 'A' },
-  free: { name: '自由座', zh: '自由座', en: ['NON-', 'RESERVED'], ev: 'C' },
-  business: { name: '騰雲座艙', zh: '騰雲座艙', en: ['BUSINESS'], ev: 'C' },
+  reserved: { zh: '對號座', en: ['RESERVED'] },
+  multi: { zh: '多功能', en: ['MULTI-', 'PURPOSE'] },
+  business: { zh: '商務艙', en: ['BUSINESS'] },
+  free: { zh: '自由座', en: ['NON-', 'RESERVED'] },
 };
+
+const NO_BUSINESS = ['110K', '110M']; // 這兩種代碼的官方備註沒有騰雲座艙，6 車是一般座位
+
+/** 這節車廂的座席框。3、7 車多功能，6 車商務艙，自由座依官方備註 */
+export function seatOf(trip, car) {
+  if (car === 3 || car === 7) return 'multi';
+  if (car === 6 && !NO_BUSINESS.includes(trip.carClass)) return 'business';
+  const [from, to] = trip.free ?? [];
+  return car >= from && car <= to ? 'free' : 'reserved';
+}
 
 const main = (ctx) => mix(ctx.fonts.en24, ctx.fonts.zh24);
 
 function seatBox(m, ctx, at) {
-  const seat = SEATS[ctx.cfg.seat] ?? SEATS.reserved;
+  const seat = SEATS[ctx.cfg.box] ?? SEATS[seatOf(ctx.trip, ctx.cfg.car)];
   m.rect(0, 0, 64, 32, WHITE);
   const { zh16, uni16 } = ctx.fonts;
   // 框內中英文輪播，和主文字的節奏無關
@@ -54,6 +68,20 @@ function scroll(ctx, text, meta) {
   return { ...meta, ms: tk.ms, fixed: true, draw: (m, c, pt) => tk.draw(m, 5, pt, WHITE) };
 }
 
+/** 車速：表定平均再乘上起停的比例，每隔幾秒小幅變動 */
+function speed(ctx) {
+  if (!ctx.kmh) return [];
+  const note = '有紀錄寫中間會顯示目前車速，搭乘者拍到過 125 公里，沒有看到版面，字樣是推測。數字由表定時刻推估。';
+  const page = (label, text) => ({
+    ...still(ctx, text(ctx.kmh), { label, ev: 'B', note }),
+    draw(m, c, pt, at) {
+      m.text(main(c), text(c.kmh + [0, 1, 1, 2, 1, 0, -1, -1][Math.floor(at / 2500) % 8]), X0, 5, WHITE);
+      clock(m, c, at);
+    },
+  });
+  return [page('車速', (v) => `現在時速${v}公里`), page('車速（英文）', (v) => `Speed: ${v}km/h`)];
+}
+
 function plan(ctx) {
   const { trip, phase, cfg } = ctx;
   const stop = trip.stops[phase.i];
@@ -66,29 +94,28 @@ function plan(ctx) {
     still(ctx, `下一站：${n.zh}`, { label: '下一站', ev: 'A' }),
     still(ctx, `Next: ${n.en}`, { label: '下一站（英文）', ev: 'A' }),
   ];
-  const infoNote = '句子由影片拍到的片段接成；括號內是表定到達時刻，和官方資料核對過。';
+  const infoNote = '句子由不同班次拍到的片段接成；括號內是表定到達時刻，和官方資料核對過。';
   const info = [
     scroll(ctx, expressInfo(ctx, 'zh'), { label: '列車資訊與停靠站', ev: 'A', note: infoNote }),
     ...(cfg.message.trim() ? [] : [scroll(ctx, expressInfo(ctx, 'en'), { label: '列車資訊與停靠站（英文）', ev: 'A', note: infoNote })]),
   ];
   const late = cfg.delay > 0 ? [scroll(ctx, delayText(cfg.delay), { label: '延誤', ev: 'A', note: '「目前延遲:17分鐘。Delay…」拍到前半，英文後半是補的。' })] : [];
-  const lines = transfersOf(stop);
-  const change = lines.length
-    ? [
-        scroll(ctx, `下一站${n.zh}，往${lines.map((t) => t[0].replace(/^往/, '')).join('、')}的旅客請在本站換車。`, {
-          label: '轉乘提醒',
-          ev: 'A',
-          note: '實車看過「下一站彰化，往海線…站換車。」；其他車站與用語是比照補的。',
-        }),
-      ]
+  const text = transferText(stop);
+  const change = text
+    ? [scroll(ctx, text, { label: '轉乘提醒', ev: 'A', note: '實車看過「…新店線的旅客，請在松…」和「下一站彰化，往海線…站換車。」；其他車站比照這個句型。' })]
     : [];
+  const safety = scroll(ctx, '※列車上全面禁止吸菸。　※Smoking is prohibited on the train.', {
+    label: '禁菸宣導',
+    ev: 'A',
+    note: '實車看過「※Smoking is proh…」，後半句和中文是補的。',
+  });
   switch (phase.kind) {
     case 'origin':
       return [...here, ...info, ...late];
     case 'depart':
       return next;
     case 'run':
-      return [...info, ...late, ...next];
+      return [...info, ...late, ...next, ...speed(ctx), safety];
     case 'approach':
       return [...next, ...change];
     case 'stop':
@@ -98,12 +125,14 @@ function plan(ctx) {
   }
 }
 
+const NAME = { multi: '多功能', business: '商務艙', free: '自由座' };
+
 export const EMU3000 = {
   type: 'EMU3000',
   name: 'EMU3000',
   classes: ['110G', '110H', '110K', '110M'],
-  noCar: true, // 車廂號印在飾板上，不在面板裡
   cars: 12,
+  carNote: (trip, car) => NAME[seatOf(trip, car)],
   unit: strip(W, 32, { panel: '#0b0b0e', off: '#1d1c22', dot: 0.9 }),
   fonts: ['zh24', 'en24', 'zh16', 'uni16'],
   size: '288×32 白色 LED',
@@ -112,7 +141,7 @@ export const EMU3000 = {
     {
       id: 'current',
       name: '現行版',
-      about: '沒有三站圖，也沒有看到開門方向，資訊幾乎都靠跑馬燈。車廂號印在面板左邊的飾板上，不是顯示出來的。',
+      about: '沒有三站圖，也沒有看到開門方向，資訊幾乎都靠跑馬燈。左邊白框是座席種類，依車廂自動換：3、7 車多功能，6 車商務艙，自由座照官方備註。「多功能」只有文字紀錄，沒看到實車畫面；RESERVED 以外的英文是推測。車廂號印在面板旁的飾板上，不是顯示出來的，所以畫面裡看不到。',
       plan,
     },
   ],
