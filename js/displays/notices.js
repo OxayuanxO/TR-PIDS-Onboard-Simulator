@@ -21,10 +21,10 @@ export const NOTICES = [
   {
     id: 'quiet',
     name: '輕聲通話',
-    zh: '※為維護車廂安寧，請將手機及電子用品轉為靜音，使用手機請輕聲通話。',
-    en: '※Please switch your mobile phone to silent mode and keep your voice down.',
+    zh: '※為維護車廂安寧，請將手機及電子用品轉為震動或靜音模式，使用手機請輕聲通話。',
+    en: '※Please switch any phone electronic devices to vibrate or silent mode and speak softly.',
     seen: ['EMU3000'],
-    note: 'EMU3000 拍到「…請輕聲通話。」，前半句照台鐵對外說明的用語，英文是推測。',
+    note: 'EMU3000 拍到「…或靜音模式，使用手機…」「…請輕聲通話。」和「…witch any phone ele…」，其餘照台鐵對外說明補上。',
   },
   {
     id: 'steady',
@@ -70,8 +70,9 @@ export const NOTICES = [
     en: '※Electronic ticketing is not available for this train. If you do not have a ticket for this train, please do not board the train.',
     doors: true,
     types: TICKETED,
+    seen: ['EMU3000'],
     ev: 'B',
-    note: '停站開門時才出現。中文照搭乘者的紀錄，英文只知道「…is not available for this train」和「please do not board the train」兩段。',
+    note: '停站開門時才出現。EMU3000 拍到「…票證的旅客，請勿上…」，其餘中文照搭乘者的紀錄，英文只知道「…is not available for this train」和「please do not board the train」兩段。',
   },
   {
     id: 'visitor',

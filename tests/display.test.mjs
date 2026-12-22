@@ -5,7 +5,7 @@ import { fitSlot } from '../js/displays/emu900.js';
 import { nameOf } from '../js/displays/common.js';
 import { measure, mix } from '../js/led/font.js';
 import { buildPhases, hhmm } from '../js/engine/trip.js';
-import { ckTicker, commuterTicker, ppTicker, routeOf, transferText } from '../js/displays/messages.js';
+import { ckTicker, commuterTicker, ppTicker, routeOf, transferText, transferTextEn } from '../js/displays/messages.js';
 import { SEATS, seatOf } from '../js/displays/emu3000.js';
 import { NOTICES, noticesFor } from '../js/displays/notices.js';
 import { fontsFor, realTrip, stationList, surfacesOf, timetable } from './helpers.mjs';
@@ -123,7 +123,11 @@ test('EMU3000：站名頁有時鐘，車速頁沒有；誤點才出現延誤頁'
     return [Math.min(...xs), Math.max(...xs)];
   };
   assert.ok(colors(s.paint('run', '桃園', '下一站'), 248, 288, 0, 12).length);
-  assert.equal(colors(s.paint('run', '桃園', '下一站', 0), 66, 246, 0, 32).length, 0, '字從右邊捲進來');
+  // 下一站直接換字，本站和車速從右邊捲進來
+  const text = (kind, zh, label, pt) => colors(s.paint(kind, zh, label, pt), 66, 246, 0, 32).length;
+  assert.ok(text('run', '桃園', '下一站', 0) && text('run', '桃園', '下一站（英文）', 0));
+  assert.equal(text('stop', '桃園', '本站', 0), 0);
+  assert.equal(text('run', '桃園', '車速', 0), 0);
   // 停好之後，車速在主文字區正中央
   for (const label of ['車速', '車速（英文）']) {
     const [a, b] = dots(s.paint('run', '桃園', label, 4000), 66, 288, 0, 32);
@@ -154,6 +158,21 @@ test('EMU3000 座席框：3、7 車多功能，6 車商務艙，自由座照官�
   assert.equal(await box({ car: 3 }), all[Object.keys(SEATS).indexOf(M)]);
   assert.equal(await box({ car: 6 }), all[Object.keys(SEATS).indexOf(B)]);
   assert.equal(await box({ car: 3, box: R }), all[0]);
+});
+
+test('EMU3000 座席框：換語言時舊的往上捲出去，新的從下面跟上來', async () => {
+  const s = await scene('EMU3000', '285');
+  const at = (ms) => s.paint('stop', null, '本站', ms).dump().split('\n').map((r) => r.slice(0, 64));
+  const [zh, half, en] = [at(0), at(4250), at(4500)];
+  assert.notDeepEqual(zh, en);
+  assert.deepEqual(half.slice(0, 16), zh.slice(16), '上半是中文的下半');
+  assert.deepEqual(half.slice(16), en.slice(0, 16), '下半是英文的上半');
+  assert.deepEqual(at(9000), zh);
+});
+
+test('EMU800 終點站頁：中英文站名對齊，右邊有車廂號框', async () => {
+  const m = (await scene('EMU800', '1222')).paint('depart', null, '本列車終點站');
+  assert.deepEqual([colors(m, 0, 112), colors(m, 112, 208), colors(m, 208, 240)], [['74,240,38'], ['255,46,64'], ['255,46,64']]);
 });
 
 test('EMU900 轉乘頁：中英文兩排一起捲，不會蓋到車廂號和時鐘', async () => {
@@ -222,6 +241,12 @@ test('轉乘句：路線名寫全名，兩條線用「或」連接', () => {
   assert.match(at('1210'), /^下一站新竹，往內灣線或六家線的旅客/); // PP 自強實車畫面
   assert.match(at('3360'), /^下一站彰化，往海線的旅客，請在彰化站換車。$/); // EMU3000 實車畫面
   assert.equal(at('1100'), '');
+  const en = (code) => transferTextEn(stationList.find((s) => s.code === code));
+  assert.match(en('1020'), /line MRT or Circular line, please transfer at Banqiao station\.$/); // EMU3000 實車畫面
+  assert.match(en('1000'), /MRT, Tamsui-Xinyi line/); // 以下三句是 EMU900 實車畫面
+  assert.match(en('1210'), /Line to Taiwan High Speed Rail/);
+  assert.match(en('3360'), /^Next station Changhua\. For Coast Line, please transfer/);
+  assert.equal(en('1100'), '');
 });
 
 test('實車核對：PP 和莒光號的句子', () => {

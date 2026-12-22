@@ -12,26 +12,28 @@ export const displayEn = (code, en) => EN[code]?.en ?? en;
 
 /**
  * 轉乘資訊，自行整理，不是官方資料。
- * 每項是 [中文, 英文, 完整路線名?]。版面小的車型用前兩個，跑馬燈用完整路線名。
+ * 每項是 [中文, 英文, 完整路線名?, 完整英文?]。版面小的車型用第一個，跑馬燈用完整路線名。
+ * 英文拍到過「…line MRT or Circula…」（板橋）、「…MRT, Tamsui-Xinyi line…」（台北）、
+ * 「…Line to Taiwan High Sp…」（新竹）、「…n Rail, please transfer…」（豐富），寫法照這些。
  */
-const HSR = ['高鐵', 'HSR'];
-const mrt = (full) => ['捷運', 'MRT', full];
-const LRT = ['輕軌', 'Light Rail', '高雄輕軌'];
+const HSR = ['高鐵', 'HSR', '高鐵', 'Taiwan High Speed Rail'];
+const mrt = (full, en) => ['捷運', 'MRT', full, en];
+const LRT = ['輕軌', 'Light Rail', '高雄輕軌', 'Kaohsiung Light Rail'];
 const line = (zh, en) => [zh, en];
-const TAIPEI = [HSR, mrt('捷運淡水信義線或板南線')];
-const KAOHSIUNG = mrt('高雄捷運紅線');
-const TAICHUNG = mrt('台中捷運綠線');
+const TAIPEI = [HSR, mrt('捷運淡水信義線或板南線', 'MRT, Tamsui-Xinyi line or Bannan line')];
+const KAOHSIUNG = mrt('高雄捷運紅線', 'Kaohsiung MRT, Red line');
+const TAICHUNG = mrt('台中捷運綠線', 'Taichung MRT, Green line');
 export const TRANSFERS = {
   '0920': [line('宜蘭線', 'Yilan Line')],
-  '0980': [HSR, mrt('捷運板南線')],
-  '0990': [mrt('捷運松山新店線')],
+  '0980': [HSR, mrt('捷運板南線', 'Bannan line MRT')],
+  '0990': [mrt('捷運松山新店線', 'Songshan-Xindian line MRT')],
   1000: TAIPEI,
   1001: TAIPEI, // 環島班次第二次停靠臺北用的代碼
-  1020: [HSR, mrt('捷運板南線或環狀線')],
-  1070: [mrt('捷運三鶯線')],
+  1020: [HSR, mrt('捷運板南線或環狀線', 'Bannan line MRT or Circular line')],
+  1070: [mrt('捷運三鶯線', 'Sanying line MRT')],
   1193: [line('六家線', 'Liujia Line')],
   1194: [HSR],
-  1210: [line('內灣線', 'Neiwan Line'), line('六家線', 'Liujia Line')],
+  1210: [line('內灣線', 'Neiwan Line'), ['六家線', 'Liujia Line', '六家線', 'Liujia Line to Taiwan High Speed Rail']],
   1250: [line('海線', 'Coast Line')],
   3150: [HSR],
   3270: [TAICHUNG],

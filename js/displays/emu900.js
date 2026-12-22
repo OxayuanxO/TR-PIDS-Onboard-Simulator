@@ -3,8 +3,8 @@
 //   車廂號框 0–32｜站名 32–96｜圖示 96–128｜站名 128–192｜圖示 192–224｜站名 224–288
 
 import { mix, measure } from '../led/font.js';
-import { arrow, blink, movesLeft, nameOf, opensHere, ticker, transfersOf, strip } from './common.js';
-import { terminalTicker, transferText } from './messages.js';
+import { arrow, blink, movesLeft, nameOf, opensHere, ticker, strip } from './common.js';
+import { terminalTicker, transferText, transferTextEn } from './messages.js';
 import { doorNotices, noticeMeta, runNotices } from './notices.js';
 import { DOOR_BEAR, LOCO, SMOKE } from './icons.js';
 
@@ -172,19 +172,6 @@ const PAGES = {
   },
   ahead: { label: '本站與下一站', ev: 'A', ms: 5000, draw: (m, ctx, pt) => threeStations(m, ctx, pt, 'stop') },
   door: { label: '本側開門', ev: 'A', ms: 6400, draw: exitThisSide },
-  trialNext: {
-    label: '下一站與時鐘',
-    ev: 'A',
-    note: '紅字「下一站／Next」和時鐘的位置照畫面；左側站名沒有拍到，是推測。',
-    ms: 5000,
-    draw(m, ctx, pt, at) {
-      const { zh16, vga16 } = ctx.fonts;
-      station(m, ctx, ctx.trip.stops[ctx.phase.i], 66, YELLOW);
-      m.text(mix(null, zh16), '下一站', 164, 0, RED);
-      m.text(mix(vga16), 'Next', 172, 16, RED);
-      clock(m, ctx, at);
-    },
-  },
 };
 
 /** 上排中文、下排英文，同時往左捲，右邊留時鐘 */
@@ -204,10 +191,9 @@ function twoRows(ctx, zh, en, meta) {
 }
 function transfer(ctx) {
   const stop = ctx.trip.stops[ctx.phase.i];
-  const names = transfersOf(stop).map((t) => t[1].replace(/^For /, ''));
-  if (!names.length) return [];
-  const en = `For ${names.join(' or ')}, please transfer at ${nameOf(stop).en} station.`;
-  return [twoRows(ctx, transferText(stop), en, { label: '轉乘', ev: 'A', note: '實車在接近彰化時拍到「…。」和「…t Line, please transfe…」，中文比照 EMU3000，其餘是補的。' })];
+  const zh = transferText(stop);
+  const note = '實車拍到開頭的「下一站…／Next…」、「…站換車。」、「…MRT, Tamsui-Xinyi line…」和「…Rail, please transfer…」，中間是補的。';
+  return zh ? [twoRows(ctx, zh, transferTextEn(stop), { label: '轉乘', ev: 'A', note })] : [];
 }
 const notices = (ctx, list) => list.map((n) => twoRows(ctx, n.zh, n.en, noticeMeta(n, 'EMU900')));
 
@@ -266,12 +252,12 @@ export const EMU900 = {
     {
       id: 'trial',
       name: '試運轉版',
-      about: '早期影片中的版本。多一頁紅字「下一站／Next」加時鐘，而且板橋拼成 Banquai。',
+      about: '2020 年 11 月影片中的版本，板橋拼成 Banquai，其他畫面和現行版相同。沒有宣導。',
       patch: (trip) => ({
         ...trip,
         stops: trip.stops.map((s) => (TRIAL_NAMES[s.code] ? { ...s, en: TRIAL_NAMES[s.code] } : s)),
       }),
-      plan: (ctx) => (ctx.phase.kind === 'run' ? [PAGES.trialNext, PAGES.three] : plan(ctx)),
+      plan: (ctx) => (ctx.phase.kind === 'run' ? [PAGES.three] : plan(ctx)),
     },
   ],
 };

@@ -104,16 +104,21 @@ function here(m, ctx) {
 const PAGES = {
   dest: {
     label: '本列車終點站',
-    ev: 'B',
-    note: '紀錄提到 2015 年後和 EMU700 相同，起步後會顯示終點站；版面比照「本站」頁。',
+    ev: 'A',
     ms: 6000,
     draw(m, ctx) {
       const { zh16, vga16 } = ctx.fonts;
       const n = nameOf(ctx.trip.stops.at(-1));
       const zh = mix(null, zh16);
       const v = mix(vga16);
-      m.text(zh, n.zh, m.text(zh, '本列車終點站：', 0, 0, GREEN), 0, RED);
-      m.text(v, n.en, m.text(v, 'Destination: ', 0, 16, GREEN), 16, RED);
+      // 中英文的站名對齊同一個 x，和「本站」頁一樣
+      m.text(v, 'Destination:', 16, 16, GREEN);
+      m.text(zh, '本列車終點站：', 0, 0, GREEN);
+      m.clip(112, 0, 208, 32);
+      m.text(zh, n.zh, 112, 0, RED);
+      m.text(v, n.en, 112, 16, RED);
+      m.noClip();
+      carBox(m, ctx);
     },
   },
   run: { label: '三站', ev: 'A', ms: 24000, draw: (m, ctx, pt) => runLayout(m, ctx, pt, {}) },

@@ -61,6 +61,13 @@ export function transferText(stop) {
   return lines.length ? `下一站${zh}，往${lines.join('或')}的旅客，請在${zh}站換車。` : '';
 }
 
+/** 英文的轉乘句。開頭的 Next 和「…, please transfer…」是實車畫面，中間幾個字是補的 */
+export function transferTextEn(stop) {
+  const lines = transfersOf(stop).map(([, en, , full]) => (full ?? en).replace(/^For /, ''));
+  const { en } = nameOf(stop);
+  return lines.length ? `Next station ${en}. For ${lines.join(' or ')}, please transfer at ${en} station.` : '';
+}
+
 export const delayText = (min) => `目前延遲:${min}分鐘。Delay:${min} minutes.`;
 
 // ---- 太魯閣、普悠瑪、PP 自強、莒光 ----

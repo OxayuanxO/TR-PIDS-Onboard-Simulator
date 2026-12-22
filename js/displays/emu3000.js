@@ -3,7 +3,7 @@
 
 import { mix, measure } from '../led/font.js';
 import { blink, nameOf, ticker, strip } from './common.js';
-import { delayText, expressInfo, transferText } from './messages.js';
+import { delayText, expressInfo, transferText, transferTextEn } from './messages.js';
 import { doorNotices, noticeMeta, runNotices, wholeText } from './notices.js';
 
 const WHITE = [250, 238, 255];
@@ -11,6 +11,7 @@ const X0 = 66;
 const W = 288;
 const CLOCK = 246; // 時鐘在這條線的右邊
 const SPEED = 110;
+const BOX = { every: 4500, roll: 500 }; // 座席框多久換一次語言、往上捲要多久
 
 /** 座席框文字。除了自由座的英文是推測，其餘都看過實車畫面。英文兩行時靠左 */
 export const SEATS = {
@@ -34,11 +35,19 @@ const main = (ctx) => mix(ctx.fonts.en24, ctx.fonts.zh24);
 
 function seatBox(m, ctx, at) {
   const seat = SEATS[ctx.cfg.box] ?? SEATS[seatOf(ctx.trip, ctx.cfg.car)];
-  m.rect(0, 0, 64, 32, WHITE);
   const { zh16, uni16 } = ctx.fonts;
-  // 框內中英文輪播，和主文字的節奏無關
-  if (at % 9000 < 4500) m.center(mix(null, zh16), seat.zh, 0, 64, 8, null);
-  else seat.en.forEach((t, k) => m.text(mix(uni16), t, 0, seat.en.length === 1 ? 8 : k * 15 + 1, null));
+  const words = [
+    (y) => m.center(mix(null, zh16), seat.zh, 0, 64, y + 8, null),
+    (y) => seat.en.forEach((t, k) => m.text(mix(uni16), t, 0, y + (seat.en.length === 1 ? 8 : k * 15 + 1), null)),
+  ];
+  // 框內中英文輪播，和主文字的節奏無關。舊的往上捲出去，新的從下面跟上來
+  const turn = Math.floor(at / BOX.every);
+  const up = Math.floor(Math.max(0, (at % BOX.every) - BOX.every + BOX.roll) / (BOX.roll / 32));
+  m.clip(0, 0, 64, 32);
+  m.rect(0, 0, 64, 32, WHITE);
+  words[turn % 2](-up);
+  if (up) words[(turn + 1) % 2](32 - up);
+  m.noClip();
 }
 
 function clock(m, ctx, at) {
@@ -52,8 +61,8 @@ function clock(m, ctx, at) {
 /** 從右邊捲進來，到定點停住 */
 const slide = (ctx, pt, rest, right) => Math.max(rest, right - Math.floor((pt / 1000) * SPEED * ctx.cfg.scroll));
 
-/** 短句停住，右上角留時鐘；太長的站名改用捲動，時鐘還在 */
-function still(ctx, text, meta) {
+/** 短句停住，右上角留時鐘；太長的站名改用捲動，時鐘還在。direct 是直接換字，不捲進來 */
+function still(ctx, text, { direct = false, ...meta }) {
   const f = main(ctx);
   if (X0 + measure(f, text) > CLOCK) return scroll(ctx, text, meta, CLOCK);
   return {
@@ -61,7 +70,7 @@ function still(ctx, text, meta) {
     ...meta,
     draw(m, c, pt, at) {
       m.clip(X0, 0, CLOCK, 32);
-      m.text(f, text, slide(c, pt, X0, CLOCK), 5, WHITE);
+      m.text(f, text, direct ? X0 : slide(c, pt, X0, CLOCK), 5, WHITE);
       m.noClip();
       clock(m, c, at);
     },
@@ -84,7 +93,7 @@ function scroll(ctx, text, meta, right = W) {
 /** 車速：捲進來停在正中央，沒有時鐘。數字用表定平均再乘上起停的比例，每隔幾秒小幅變動 */
 function speed(ctx) {
   if (!ctx.kmh) return [];
-  const note = '版面和字樣都是實車畫面。數字由表定時刻推估。';
+  const note = '版面和字樣都是實車畫面，怎麼換上來沒有拍到。數字由表定時刻推估。';
   const f = main(ctx);
   const page = (label, words, gap) => ({
     label,
@@ -111,12 +120,18 @@ function plan(ctx) {
   const n = nameOf(stop);
   const here = [
     still(ctx, `本站：${n.zh}`, { label: '本站', ev: 'A' }),
-    still(ctx, `This Stop: ${n.en}`, { label: '本站（英文）', ev: 'C', note: '中文頁看過，英文頁還沒有看到，用語是推測。' }),
+    still(ctx, `This Stop: ${n.en}`, { label: '本站（英文）', ev: 'A' }),
   ];
   const next = [
-    still(ctx, `下一站：${n.zh}`, { label: '下一站', ev: 'A' }),
-    still(ctx, `Next: ${n.en}`, { label: '下一站（英文）', ev: 'A' }),
+    still(ctx, `下一站：${n.zh}`, { label: '下一站', ev: 'A', direct: true }),
+    still(ctx, `Next: ${n.en}`, { label: '下一站（英文）', ev: 'A', direct: true }),
   ];
+  const arrival = scroll(
+    ctx,
+    `Arrival: ${n.en}`,
+    { label: '即將到站（英文）', ev: 'A', note: '實車拍到「…rival: Chiayi」和時鐘，前面有沒有其他字、中文怎麼寫都還沒看到。' },
+    CLOCK,
+  );
   const infoNote = '句子由不同班次拍到的片段接成；括號內是表定到達時刻，和官方資料核對過。';
   const info = [
     scroll(ctx, expressInfo(ctx, 'zh'), { label: '列車資訊與停靠站', ev: 'A', note: infoNote }),
@@ -125,7 +140,10 @@ function plan(ctx) {
   const late = cfg.delay > 0 ? [scroll(ctx, delayText(cfg.delay), { label: '延誤', ev: 'A', note: '「目前延遲:17分鐘。Delay…」拍到前半，英文後半是補的。' })] : [];
   const text = transferText(stop);
   const change = text
-    ? [scroll(ctx, text, { label: '轉乘提醒', ev: 'A', note: '實車看過「…新店線的旅客，請在松…」和「下一站彰化，往海線…站換車。」；其他車站比照這個句型。' })]
+    ? [
+        scroll(ctx, text, { label: '轉乘提醒', ev: 'A', note: '實車看過「…新店線的旅客，請在松…」和「下一站彰化，往海線…站換車。」；其他車站比照這個句型。' }),
+        scroll(ctx, transferTextEn(stop), { label: '轉乘提醒（英文）', ev: 'A', note: '實車在板橋拍到「…line MRT or Circula…」，其餘是補的。' }),
+      ]
     : [];
   const [n1 = [], n2 = []] = notices(ctx, runNotices(ctx, 'EMU3000', 2)).map((p) => [p]);
   const doors = notices(ctx, doorNotices(ctx, 'EMU3000'));
@@ -137,7 +155,7 @@ function plan(ctx) {
     case 'run':
       return [...info, ...late, ...next, ...n1, ...speed(ctx), ...next, ...n2];
     case 'approach':
-      return [...next, ...change];
+      return [...next, arrival, ...change];
     case 'stop':
       return [...here, ...doors];
     default:
