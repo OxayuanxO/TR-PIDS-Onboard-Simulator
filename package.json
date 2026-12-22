@@ -1,0 +1,13 @@
+{
+  "name": "tr-pids-onboard-simulator",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "台鐵各車種車廂內顯示器（PIDS）模擬器",
+  "scripts": {
+    "start": "node tools/serve.mjs",
+    "test": "node --test 'tests/*.test.mjs'",
+    "data": "NODE_USE_ENV_PROXY=1 node tools/fetch_data.mjs"
+  },
+  "engines": { "node": ">=22" }
+}
