@@ -54,3 +54,98 @@ export function expressInfo(ctx, lang) {
 }
 
 export const delayText = (min) => `目前延遲:${min}分鐘。Delay:${min} minutes.`;
+
+// ---- 太魯閣、普悠瑪、PP 自強、莒光 ----
+
+const num = (stop) => Number(stop.code);
+const isNorthLink = (n) => n >= 7000 && n <= 7110; // 花蓮到永樂
+const isTaitung = (n) => n >= 6000 && n <= 6250; // 臺東到吉安
+const isSouthLink = (n) => n >= 5130 && n <= 5240; // 加祿到康樂
+
+/** 這班車走哪條線：北迴線、南迴線、山線、海線。都沒有就是 null。 */
+export function routeOf(trip) {
+  const codes = trip.stops.map(num);
+  if (codes.some(isSouthLink)) return ['南迴線', 'South Link Line'];
+  for (let i = 1; i < codes.length; i++) {
+    const [a, b] = [codes[i - 1], codes[i]];
+    const east = (n) => isNorthLink(n) || isTaitung(n);
+    if (isNorthLink(a) && isNorthLink(b)) return ['北迴線', 'North Link Line'];
+    if (east(a) === east(b)) continue;
+    const west = east(a) ? b : a;
+    // 直達車中間不停，用西邊那一站的位置判斷繞哪一頭
+    return west >= 3360 && west < 7000 ? ['南迴線', 'South Link Line'] : ['北迴線', 'North Link Line'];
+  }
+  return LINE_NAMES[trip.line] ?? null;
+}
+
+/** 跑馬燈裡的車種全名 */
+const FULL = { 1101: ['太魯閣自強號', 'Taroko'], 1107: ['普悠瑪自強號', 'Puyuma'] };
+export const serviceOf = (trip) => FULL[trip.carClass] ?? [trip.service, trip.serviceEn];
+
+/** 還沒停的站。已經到終點就只剩終點 */
+function ahead({ trip, phase }) {
+  const from = phase.kind === 'origin' || phase.kind === 'stop' ? phase.i + 1 : phase.i;
+  return trip.stops.slice(from).map(nameOf);
+}
+const enList = (names, comma = ', ') => (names.length < 2 ? names.join('') : `${names.slice(0, -1).join(comma)} and ${names.at(-1)}`);
+const custom = (ctx) => ctx.cfg.message.trim();
+
+/** PP 自強：全形標點 */
+export function ppTicker(ctx, lang) {
+  if (custom(ctx)) return custom(ctx);
+  const { trip } = ctx;
+  const dest = nameOf(lastOf(trip));
+  const names = ahead(ctx);
+  const via = routeOf(trip);
+  if (lang === 'zh') {
+    return (
+      `各位旅客您好：歡迎您的光臨，本列車是${trip.number}次，${via ? `經由${via[0]}` : ''}開往${dest.zh}站的${trip.service}，` +
+      `沿途停靠${names.map((n) => n.zh).join('、')}等站。祝您旅途愉快`
+    );
+  }
+  return (
+    `Welcome on board, train ${trip.number}, bound for ${dest.en} station, type ${trip.serviceEn}. ` +
+    `We will stop at ${names.map((n) => n.en).join(',')} stations, have a pleasant journey.`
+  );
+}
+
+/** 莒光號：半形標點 */
+export function ckTicker(ctx) {
+  if (custom(ctx)) return custom(ctx);
+  const { trip } = ctx;
+  const via = routeOf(trip);
+  const names = trip.stops.slice(1).map((s) => nameOf(s).zh);
+  return `本列車為第${trip.number}次,${trip.service},${via ? `${via[0]},` : ''}終點站:${names.at(-1)},沿途停靠:${names.join(',')}。　歡迎搭乘, 祝旅途愉快!`;
+}
+
+/** 太魯閣號。single 是單列大字的寫法，逗號後面有空格 */
+export function tarokoTicker(ctx, lang, single) {
+  if (custom(ctx)) return custom(ctx);
+  const { trip } = ctx;
+  const dest = nameOf(lastOf(trip));
+  const names = ahead(ctx);
+  const via = routeOf(trip);
+  const [zh, en] = serviceOf(trip);
+  if (single) {
+    return lang === 'zh'
+      ? `歡迎您的光臨! 本列車是${trip.number} 次, ${zh}, ${via ? `經由${via[0]}` : ''}開往${dest.zh}, 沿途停靠 ${names.map((n) => n.zh).join(', ')}, 祝您旅途愉快。`
+      : `Welcome on board. This train, number ${trip.number} is bound for ${dest.en}${via ? `, via ${via[1]}` : ''}. We will stop at ${enList(names.map((n) => n.en))}. We wish you a pleasant journey.`;
+  }
+  return lang === 'zh'
+    ? `歡迎您的光臨!本列車是${trip.number} 次,沿途停靠： ${names.map((n) => n.zh).join('、')}等站，祝您旅途愉快。`
+    : `Welcome on board. This ${en} train, number ${trip.number}, We will stop at ${enList(names.map((n) => n.en))}.`;
+}
+
+/** 普悠瑪號 */
+export function puyumaTicker(ctx, lang) {
+  if (custom(ctx)) return custom(ctx);
+  const { trip } = ctx;
+  const dest = nameOf(lastOf(trip));
+  const names = ahead(ctx);
+  const via = routeOf(trip);
+  if (lang === 'zh') {
+    const list = names.length < 2 ? names.map((n) => n.zh).join('') : `${names.slice(0, -1).map((n) => n.zh).join('、')}及${names.at(-1).zh}`;
+    return `歡迎您的光臨!本列車是${trip.number}次,${serviceOf(trip)[0]},${via ? `經由${via[0]}` : ''}開往${dest.zh},沿途停靠${list}站。`;
+  }
+  return `Welcome on board. This train, number ${trip.number} is bound for ${dest.en}${via ? ` via ${via[1]}` : ''}. We will stop at ${enList(names.map((n) => n.en), ',')}.`;
+}

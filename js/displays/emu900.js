@@ -3,7 +3,7 @@
 //   車廂號框 0–32｜站名 32–96｜圖示 96–128｜站名 128–192｜圖示 192–224｜站名 224–288
 
 import { mix, measure } from '../led/font.js';
-import { arrow, blink, movesLeft, nameOf, opensHere, ticker, transfersOf } from './common.js';
+import { arrow, blink, movesLeft, nameOf, opensHere, ticker, transfersOf, strip } from './common.js';
 import { terminalTicker } from './messages.js';
 import { DOOR_BEAR, LOCO, SMOKE } from './icons.js';
 
@@ -238,9 +238,12 @@ const TRIAL_NAMES = { 1020: 'Banquai' };
 
 export const EMU900 = {
   type: 'EMU900',
-  service: 'commuter',
+  name: 'EMU900',
+  classes: ['1131', '1132'],
+  facing: true,
+  doors: true,
   cars: 10,
-  panel: { w: 288, h: 32, look: { panel: '#07080c', off: '#191b22', dot: 0.86 } },
+  unit: strip(288, 32, { panel: '#07080c', off: '#191b22', dot: 0.86 }),
   fonts: FONTS,
   size: '288×32 全彩 LED',
   frame: carBox,

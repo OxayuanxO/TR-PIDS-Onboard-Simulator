@@ -2,7 +2,7 @@
 // 行駛版面 64＋16＋64＋32＋64；停站版面 64＋32＋80＋16＋48，都是由實車畫面量得。
 
 import { mix, measure } from '../led/font.js';
-import { arrow, blink, movesLeft, nameOf, ticker, transfersOf } from './common.js';
+import { arrow, blink, movesLeft, nameOf, ticker, transfersOf, strip } from './common.js';
 import { commuterTicker } from './messages.js';
 
 const GREEN = [74, 240, 38];
@@ -157,9 +157,12 @@ const tickerPage = (ctx) => {
 
 export const EMU800 = {
   type: 'EMU800',
-  service: 'commuter',
+  name: 'EMU800',
+  classes: ['1131', '1132'],
+  facing: true,
+  doors: true,
   cars: 8,
-  panel: { w: W, h: 32, look: { panel: '#17150f', off: '#3a3731', dot: 0.78 } },
+  unit: strip(W, 32, { panel: '#17150f', off: '#3a3731', dot: 0.78 }),
   fonts: ['zh16', 'vga16', 'sans14', 'sans10', 'car8'],
   size: '240×32 紅綠橘三色 LED',
   versions: [

@@ -3,7 +3,8 @@
 import { loadFonts } from './led/font.js';
 import { createBoard } from './board.js';
 import { createSession } from './session.js';
-import { openStore } from './store.js';
+import { openKeys, openStore } from './store.js';
+import { createSync } from './tdx.js';
 
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const views = { board: document.getElementById('view-board'), control: document.getElementById('view-control') };
@@ -34,6 +35,11 @@ async function start() {
   if (reduced) session.freeze();
   await session.start();
 
+  const keys = openKeys();
+  const sync = createSync(session, { keys: keys.get });
+  sync.start();
+  setInterval(() => session.tick(), 5000);
+
   const board = createBoard(session, { enter: () => go('control'), fail });
   let control;
   let loading;
@@ -42,7 +48,7 @@ async function start() {
     if (name === current) return;
     current = name;
     if (name === 'control' && !control) {
-      loading ??= import('./control/control.js').then((m) => m.createControl(session, views.control, { leave: () => go('board') }));
+      loading ??= import('./control/control.js').then((m) => m.createControl(session, views.control, { leave: () => go('board'), keys, sync }));
       control = await loading;
       if (name !== current) return; // 載入途中又切回去了
     }

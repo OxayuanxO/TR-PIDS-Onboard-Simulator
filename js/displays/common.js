@@ -15,6 +15,9 @@ export const transfersOf = (stop) => TRANSFERS[stop.code] ?? [];
 
 export const blink = (ms, period = 1000, duty = 0.6) => ms % period < period * duty;
 
+/** 只有一塊面板、沒有箱體的顯示器 */
+export const strip = (w, h, look) => ({ w, h, panels: [{ x: 0, y: 0, w, h, pitch: 1, look }] });
+
 /** 跑馬燈：從右端捲入，到完全捲出為一輪 */
 export function ticker(font, text, x0, x1, speed) {
   const w = measure(font, text);
@@ -46,10 +49,3 @@ export const movesLeft = (cfg) => cfg.side === 'R';
 
 /** 這一側會不會開門 */
 export const opensHere = (ctx) => ctx.trip.stops[ctx.phase.i].door === ctx.cfg.side;
-
-/** 門楣上的開門側指示燈：接近時閃爍，停站時恆亮 */
-export function doorLamp(ctx, at) {
-  if (!opensHere(ctx)) return false;
-  if (ctx.phase.kind === 'approach') return blink(at, 1000, 0.6);
-  return ['stop', 'terminal', 'origin'].includes(ctx.phase.kind);
-}

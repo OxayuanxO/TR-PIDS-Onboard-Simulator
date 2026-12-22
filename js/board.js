@@ -1,11 +1,9 @@
-// 前台：只有車廂和顯示器，沒有任何文字操作介面。
+// 前台：只有顯示器本身，沒有任何文字操作介面。
 //
-// 進後台的方式：長按顯示器 2 秒、按 Shift+S，或網址加上 #control。
+// 進後台：長按 2 秒、按 Shift+S，或網址加上 #control。
+// 手動模式：點一下、→、空白鍵或 Enter 前進，← 退回。
 
-import { Matrix } from './led/matrix.js';
-import { Painter } from './led/painter.js';
-import { doorLamp, movesLeft } from './displays/common.js';
-import { SCENES } from './scenes.js';
+import { createScreen } from './screen.js';
 
 const HOLD = 2000; // 長按多久進後台（毫秒）
 const SLOP = 14; // 手指晃動容許範圍（像素）
@@ -13,34 +11,17 @@ const SLOP = 14; // 手指晃動容許範圍（像素）
 export function createBoard(session, { enter, fail }) {
   const $ = (id) => document.getElementById(id);
   const root = $('view-board');
-  const panel = $('panel');
+  const canvas = $('led');
   let visible = false;
-  let matrix;
-  let painter;
-  let type;
-  let lamp;
+  let screen;
   let last = 0;
 
   function layout() {
     if (!visible || !session.fonts) return;
-    const { display, state } = session;
-    if (type !== display.type) {
-      type = display.type;
-      matrix = new Matrix(display.panel.w, display.panel.h);
-      painter = new Painter($('led'), matrix, display.panel.look);
-    }
-    const { w, h } = display.panel;
-    const { clientWidth: width, clientHeight: height } = root;
-    const css = painter.resize(width < 760 ? width - 16 : Math.min(width * 0.78, 2400));
-    const k = css / (w * 4); // 場景座標 → CSS 像素
-    const cfg = session.cfg();
-    const scene = SCENES[type](w * 4, h * 4, { car: state.car[type], left: movesLeft(cfg) });
-    // 面板放在偏上三分之一。上方最多露出 800 單位，再高就只剩天花板
-    const top = Math.min(800, Math.max(70 / k, (height / k) * 0.36));
-    const vw = width / k;
-    $('scene').innerHTML = `<svg viewBox="${w * 2 - vw / 2} ${-top} ${vw} ${height / k}" preserveAspectRatio="none" aria-hidden="true">${scene.svg}</svg>`;
-    panel.style.top = `${top * k}px`;
-    lamp = undefined;
+    if (screen?.unit !== session.unit) screen = createScreen(canvas, session.unit);
+    const { clientWidth: w, clientHeight: h } = root;
+    const edge = w < 760 ? 8 : 24;
+    screen.resize(w - edge * 2, h - edge * 2);
   }
 
   function frame(now) {
@@ -48,34 +29,33 @@ export function createBoard(session, { enter, fail }) {
     requestAnimationFrame(frame);
     if (now - last < 24) return; // 約 30–40 fps 就夠
     last = now;
-    if (!session.fonts || type !== session.display.type) return;
-    const { ctx, anim } = session.render(matrix);
-    painter.paint();
-    const lit = session.display.service === 'commuter' && doorLamp(ctx, anim);
-    if (lit !== lamp) root.dataset.lamp = (lamp = lit) ? 'on' : 'off';
+    if (!session.fonts || screen?.unit !== session.unit) return;
+    const { ctx } = session.render(screen.surfaces);
+    screen.paint(ctx);
   }
 
   function update() {
     if (session.error) return fail(session.error);
     if (!session.fonts) return;
     $('loading').hidden = true;
-    $('go').hidden = session.frozenAt === null;
+    // 手動模式按一下就會換畫面，不需要另外的播放按鈕
+    $('go').hidden = session.frozenAt === null || session.state.mode === 'manual';
     layout();
   }
   session.onChange(update);
   new ResizeObserver(layout).observe(root);
-  $('go').onclick = () => session.play(true);
+  $('go').onclick = () => session.unfreeze();
 
-  // ---- 長按進後台 ----
+  // ---- 短按前進，長按進後台 ----
 
   let press;
   const release = () => {
     clearTimeout(press?.timer);
     press = undefined;
-    panel.classList.remove('holding');
+    root.classList.remove('holding');
   };
-  panel.addEventListener('pointerdown', (e) => {
-    if (!e.isPrimary || e.button !== 0) return;
+  root.addEventListener('pointerdown', (e) => {
+    if (!e.isPrimary || e.button !== 0 || e.target === $('go')) return;
     release();
     press = {
       x: e.clientX,
@@ -85,17 +65,26 @@ export function createBoard(session, { enter, fail }) {
         enter();
       }, HOLD),
     };
-    panel.classList.add('holding');
+    root.classList.add('holding');
   });
   addEventListener('pointermove', (e) => {
     if (press && Math.hypot(e.clientX - press.x, e.clientY - press.y) > SLOP) release();
   });
-  for (const name of ['pointerup', 'pointercancel', 'blur']) addEventListener(name, release);
-  panel.addEventListener('contextmenu', (e) => e.preventDefault());
+  addEventListener('pointerup', () => {
+    if (press) session.advance();
+    release();
+  });
+  for (const name of ['pointercancel', 'blur']) addEventListener(name, release);
+  root.addEventListener('contextmenu', (e) => e.preventDefault());
+
   addEventListener('keydown', (e) => {
-    if (!visible || e.code !== 'KeyS' || !e.shiftKey || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (!visible || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.code === 'KeyS' && e.shiftKey) enter();
+    else if (e.target === $('go') || e.repeat || session.state.mode !== 'manual') return;
+    else if (['ArrowRight', ' ', 'Enter'].includes(e.key)) session.advance();
+    else if (e.key === 'ArrowLeft') session.back();
+    else return;
     e.preventDefault();
-    enter();
   });
 
   // ---- 滑鼠閒置就藏起來 ----

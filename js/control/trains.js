@@ -1,6 +1,6 @@
 // 班次搜尋。純函式。
 
-import { classesOf, norm, taipeiSec } from '../session.js';
+import { norm, taipeiSec } from '../session.js';
 
 const DAY = 2880; // 時刻以 30 秒為單位
 
@@ -12,7 +12,7 @@ export function findTrains(session, { date, query, any, running, now = Date.now(
   const { stations, timetable, display } = session;
   const words = query.split(/[\s,，、→>-]+/).filter(Boolean).map(norm);
   const first = words.find((w) => !/^\d/.test(w));
-  const classes = any ? null : classesOf(display);
+  const classes = any ? null : display.classes;
   const at = running ? taipeiSec(now) / 30 : null;
   const out = [];
   for (const rec of timetable.trains) {

@@ -3,17 +3,16 @@
 <head>
 <meta charset="utf-8">
 <title>台鐵車內顯示器模擬器</title>
-<meta name="claude:search" content="A simulator of the LED station indicators inside Taiwan Railway EMU900, EMU3000 and EMU800 trains. The front screen shows only a drawn carriage with the lit panel, running dot by dot from departure to terminal. A separate back office at #control picks a real train from the official timetable or a custom route and holds all display settings. Also known as an onboard PIDS simulator for railfans.">
+<meta name="claude:search" content="A simulator of the station displays inside Taiwan Railway trains: EMU800, EMU900, EMU3000, push-pull Tze-Chiang, Chu-Kuang, Taroko (TEMU1000) and Puyuma (TEMU2000). The front screen shows only the display, drawn dot by dot for LED types and as an LCD for Puyuma. It follows the official timetable at the current time, live train positions from the TDX open data service with your own key, or a manual next-station button. A back office at #control picks the train, a custom route and display settings. An onboard PIDS simulator for railfans.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="description" content="台鐵 EMU900、EMU3000、EMU800 車廂內 LED 顯示器模擬器，可用真實時刻表或自訂路線。">
+<meta name="description" content="台鐵車廂內顯示器模擬器：EMU800、EMU900、EMU3000、PP 自強、莒光號、太魯閣號、普悠瑪號。可同步 TDX、依時刻表，或手動按下一站。">
 <link rel="stylesheet" href="css/base.css">
 <link rel="stylesheet" href="css/board.css">
 </head>
 <body>
 <main class="board" id="view-board" tabindex="-1">
   <h1 class="unseen">台鐵車內顯示器模擬器</h1>
-  <div class="scene" id="scene"></div>
-  <div class="panel" id="panel"><canvas id="led" role="img" aria-label="車內顯示器"></canvas><i class="hold" id="hold"></i></div>
+  <div class="panel" id="panel"><canvas id="led" role="img" aria-label="車內顯示器"></canvas><i class="hold"></i></div>
   <button type="button" class="go" id="go" hidden>播放</button>
   <p class="loading" id="loading">載入中…</p>
 </main>

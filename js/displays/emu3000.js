@@ -2,7 +2,7 @@
 // 左 64×32 座席框（反白），右 224×32 主文字 24 點，右上角 8×16 時鐘。
 
 import { mix, measure } from '../led/font.js';
-import { blink, nameOf, ticker, transfersOf } from './common.js';
+import { blink, nameOf, ticker, transfersOf, strip } from './common.js';
 import { delayText, expressInfo } from './messages.js';
 
 const WHITE = [250, 238, 255];
@@ -100,9 +100,11 @@ function plan(ctx) {
 
 export const EMU3000 = {
   type: 'EMU3000',
-  service: 'express',
+  name: 'EMU3000',
+  classes: ['110G', '110H', '110K', '110M'],
+  noCar: true, // 車廂號印在飾板上，不在面板裡
   cars: 12,
-  panel: { w: W, h: 32, look: { panel: '#0b0b0e', off: '#1d1c22', dot: 0.9 } },
+  unit: strip(W, 32, { panel: '#0b0b0e', off: '#1d1c22', dot: 0.9 }),
   fonts: ['zh24', 'en24', 'zh16', 'uni16'],
   size: '288×32 白色 LED',
   frame: seatBox,

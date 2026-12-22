@@ -77,6 +77,20 @@ export function mix(en, zh, { enDy = 0, zhDy = 0 } = {}) {
   };
 }
 
+/** 每一筆橫向加粗一點。小面板的粗體字多半是這樣做出來的 */
+export function bold(font) {
+  const bits = new Uint8Array(font.bits);
+  for (const { w, off, nb } of font.glyphs.values()) {
+    for (let r = 0; r < font.h; r++) {
+      for (let x = w - 1; x > 0; x--) {
+        const at = off + r * nb;
+        if ((font.bits[at + ((x - 1) >> 3)] >> (7 - ((x - 1) & 7))) & 1) bits[at + (x >> 3)] |= 128 >> (x & 7);
+      }
+    }
+  }
+  return { ...font, bits };
+}
+
 export function measure(font, text) {
   let w = 0;
   for (const ch of text) w += font.glyph(ch).w;

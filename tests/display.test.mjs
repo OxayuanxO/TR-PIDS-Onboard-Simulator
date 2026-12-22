@@ -1,18 +1,19 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { DISPLAYS, renderFrame } from '../js/displays/registry.js';
+import { carsOf, DISPLAYS, renderFrame, sampleOf, unitOf } from '../js/displays/registry.js';
 import { fitSlot } from '../js/displays/emu900.js';
 import { nameOf } from '../js/displays/common.js';
-import { Matrix } from '../js/led/matrix.js';
 import { measure, mix } from '../js/led/font.js';
 import { buildPhases, hhmm } from '../js/engine/trip.js';
-import { fontsFor, realTrip, stationList, timetable } from './helpers.mjs';
+import { routeOf } from '../js/displays/messages.js';
+import { fontsFor, realTrip, stationList, surfacesOf, timetable } from './helpers.mjs';
 
 const cfg = { car: 7, side: 'L', seat: 'reserved', delay: 0, message: '', scroll: 1 };
 
-async function scene(type, number, over = {}, versionId = 'current') {
+async function scene(type, number, over = {}, versionId) {
   const display = DISPLAYS.find((d) => d.type === type);
-  const version = display.versions.find((v) => v.id === versionId);
+  const version = display.versions.find((v) => v.id === versionId) ?? display.versions[0];
+  const unit = unitOf(display, version);
   let trip = realTrip(number);
   trip.stops.forEach((s) => (s.door = 'L'));
   if (version.patch) trip = version.patch(trip);
@@ -27,11 +28,11 @@ async function scene(type, number, over = {}, versionId = 'current') {
     const { ctx, pages } = plan(phase);
     const page = pages.find((p) => p.label === label);
     assert.ok(page, `${kind} 沒有「${label}」，只有 ${pages.map((p) => p.label)}`);
-    const m = new Matrix(display.panel.w, display.panel.h);
-    renderFrame(m, display, ctx, [page], ms, ms);
-    return m;
+    const surfaces = surfacesOf(unit);
+    renderFrame(surfaces, display, ctx, [page], ms, ms);
+    return Object.assign(surfaces[0], { car: surfaces[1] });
   };
-  return { display, trip, phases, plan, paint };
+  return { display, version, unit, trip, phases, plan, paint };
 }
 
 /** 某個 x 範圍內亮點的顏色集合 */
@@ -42,22 +43,30 @@ function colors(m, x0, x1, y0 = 0, y1 = 32) {
 }
 const YELLOW = '255,222,0';
 
-for (const [type, trains] of [['EMU900', ['1222', '3151']], ['EMU800', ['1222', '3151']], ['EMU3000', ['285', '108']]]) {
+for (const [type, trains] of [
+  ['EMU900', ['1222', '3151']],
+  ['EMU800', ['1222', '3151']],
+  ['EMU3000', ['285', '108']],
+  ['PP', ['101', '281']],
+  ['CK', ['554', '708']],
+  ['TEMU1000', ['217', '5208']],
+  ['TEMU2000', ['124', '271']],
+]) {
   test(`${type}：每個版本、每個階段、兩側車門都畫得出來`, async () => {
     const display = DISPLAYS.find((d) => d.type === type);
     for (const v of display.versions) {
       for (const n of trains) {
-        for (const over of [{}, { side: 'R', delay: 17, car: display.cars, message: '測試𠮷 Test' }]) {
+        for (const over of [{}, { side: 'R', delay: 17, car: carsOf(display).at(-1), message: '測試𠮷 Test' }]) {
           const s = await scene(type, n, over, v.id);
           for (const phase of s.phases) {
             const { ctx, pages } = s.plan(phase);
             assert.ok(pages.length);
-            for (const p of pages) {
+            for (const p of [...pages, ...(v.alert ? [v.alert.page] : [])]) {
               assert.ok(p.ms > 0 && 'ABC'.includes(p.ev) && p.label);
               if (p.ev !== 'A') assert.ok(p.note, `${p.label} 不是實車畫面，要說明依據`);
-              const m = new Matrix(display.panel.w, display.panel.h);
-              renderFrame(m, display, ctx, [p], p.ms * 0.4, 400);
-              assert.ok(m.dump().includes('#'), `${phase.kind} ${p.label} 是空白的`);
+              const surfaces = surfacesOf(s.unit);
+              renderFrame(surfaces, display, ctx, [p], sampleOf(p), 400);
+              for (const f of surfaces) assert.ok(f.g ? f.g.texts.length : f.dump().includes('#'), `${phase.kind} ${p.label} 是空白的`);
             }
           }
         }
@@ -113,14 +122,63 @@ test('EMU3000：捲動時沒有時鐘，靜態頁有；誤點才出現延誤頁'
 });
 
 test('所有站名的字都在字庫裡，而且塞得進站名格', async () => {
-  const f = await fontsFor(['zh16', 'zh24', 'vga16', 'slot', 'slotn']);
+  const f = await fontsFor(['zh16', 'zh24', 'ming24', 'vga16', 'slot', 'slotn']);
   const used = new Set(timetable.trains.flatMap((t) => t.s.map(([code]) => code)));
   assert.ok(used.size > 230);
   for (const s of stationList.filter((x) => used.has(x.code))) {
     const { zh, en } = nameOf(s);
-    for (const ch of zh) assert.ok(f.zh16.glyphs.has(ch) && f.zh24.glyphs.has(ch), `${zh} 缺字 ${ch}`);
+    for (const ch of zh) assert.ok(f.zh16.glyphs.has(ch) && f.zh24.glyphs.has(ch) && f.ming24.glyphs.has(ch), `${zh} 缺字 ${ch}`);
     for (const ch of en) assert.ok(f.vga16.glyphs.has(ch), `${en} 缺字 ${ch}`);
     if (!en.includes(' ')) assert.ok(measure(fitSlot(f, en), en) <= 64, `${en} 太寬`);
     assert.ok(measure(mix(null, f.zh16), zh) <= 64, `${zh} 太寬`);
   }
+});
+
+test('走哪條線：直達車也判斷得出來', () => {
+  const via = (...codes) => routeOf({ line: 0, stops: codes.map((code) => ({ code })) })?.[0];
+  assert.equal(via('1000', '7000'), '北迴線'); // 臺北直達花蓮
+  assert.equal(via('7000', '7190', '1000'), '北迴線');
+  assert.equal(via('4340', '6000'), '南迴線'); // 新左營直達臺東
+  assert.equal(via('5050', '5230', '6000'), '南迴線');
+  assert.equal(via('6000', '7000'), undefined);
+  assert.equal(via('0900', '7190', '7130'), undefined); // 只到蘇澳新
+  assert.equal(routeOf({ line: 1, stops: [{ code: '1000' }, { code: '3300' }] })[0], '山線');
+  assert.equal(routeOf(realTrip('217'))[0], '北迴線');
+});
+
+test('PP 自強：車廂號在另一塊面板，本站頁往上捲成英文', async () => {
+  const s = await scene('PP', '101', { car: 12 });
+  const zhThenEn = [100, 5000].map((ms) => s.paint('stop', null, '本站', ms).dump());
+  assert.notEqual(zhThenEn[0], zhThenEn[1]);
+  const { car } = s.paint('stop', null, '本站');
+  assert.deepEqual([car.w, car.h], [24, 16]);
+  assert.ok(colors(car, 0, 12, 0, 16).length && colors(car, 12, 24, 0, 16).length); // 1 和 2 各佔一半
+});
+
+test('莒光號：兩種外觀面板不同，輪播和車站無關', async () => {
+  const [box, flush] = await Promise.all(['box', 'flush'].map((v) => scene('CK', '554', {}, v)));
+  assert.deepEqual([box.unit.panels[0].w, flush.unit.panels[0].w], [160, 144]);
+  for (const s of [box, flush]) {
+    const all = s.phases.map((p) => JSON.stringify(s.plan(p).pages.map((x) => [x.label, x.ms])));
+    assert.equal(new Set(all).size, 1);
+  }
+});
+
+test('太魯閣號雙列：上排左紅右綠，下排橘字，不互相蓋到', async () => {
+  const s = await scene('TEMU1000', '217');
+  const m = s.paint('run', null, '往向、下一站', 5600);
+  const top = colors(m, 0, 216, 0, 16);
+  assert.deepEqual(top.sort(), ['255,48,66', '96,222,40']);
+  assert.deepEqual(colors(m, 0, 216, 16, 32), ['255,146,40']);
+  const en = s.paint('run', null, '往向、下一站（英文）', 8800);
+  assert.deepEqual(colors(en, 114, 216, 0, 16), ['96,222,40']);
+});
+
+test('普悠瑪號：停站顯示本側開門，行駛中顯示下一站與終點', async () => {
+  const s = await scene('TEMU2000', '124');
+  const { stops } = s.trip;
+  const run = s.paint('run', nameOf(stops[1]).zh, '下一站').g.texts;
+  assert.ok(run.includes('下一站:') && run.includes(`往${nameOf(stops.at(-1)).zh}`));
+  const stop = s.paint('stop', null, '本站、本側開門').g.texts;
+  assert.ok(stop.includes('本站:') && stop.includes('本側開門'));
 });

@@ -59,7 +59,7 @@ export function buildPhases(trip, { delay = 0, lengths = {} } = {}) {
         : { kind: 'stop', i, start: to, end: dep(i) },
     );
   }
-  return out.filter((p) => p.end > p.start);
+  return out; // 沒有停留時間的站也保留，手動模式才會每站都停
 }
 
 /** 二分搜尋：時刻 t 落在哪個階段；超出範圍取頭尾 */

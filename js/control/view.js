@@ -13,27 +13,32 @@ export const VIEW = `
 
 <section class="watch" aria-label="看板目前的畫面"><canvas id="led-live" role="img" aria-label="車內顯示器"></canvas></section>
 
-<section class="deck" aria-label="播放控制">
+<section class="deck" aria-label="看板怎麼走">
+  <div class="modes" id="modes" role="group" aria-label="看板依什麼前進">
+    <button type="button" data-mode="tdx">同步 TDX</button>
+    <button type="button" data-mode="timetable">依時刻表</button>
+    <button type="button" data-mode="manual">手動</button>
+  </div>
   <div class="now">
     <p class="phase" id="phase"></p>
     <p class="page"><span id="page"></span> <button type="button" class="ev" id="ev" aria-expanded="false" aria-controls="ev-note"></button></p>
   </div>
   <output class="clock" id="clock">--:--</output>
-  <div class="keys">
-    <button type="button" id="prev">上一段</button>
-    <button type="button" id="play" class="main">暫停</button>
-    <button type="button" id="next">下一段</button>
-    <label class="speed"><span class="unseen">播放方式</span>
-      <select id="speed">
-        <option value="digest">濃縮，每頁播一次</option>
-        <option value="1">原速</option>
-        <option value="10">10 倍速</option>
-        <option value="live">跟著現在時刻</option>
-      </select>
-    </label>
-  </div>
-  <input type="range" id="seek" aria-label="行程位置">
   <p class="note" id="ev-note" hidden></p>
+  <p class="note" id="status" role="status"></p>
+  <div class="keys" id="manual" hidden>
+    <button type="button" class="main" id="next"></button>
+    <button type="button" id="prev">退回</button>
+  </div>
+  <button type="button" id="thaw" hidden>播放動畫</button>
+  <button type="button" id="tdx-edit" hidden>更改金鑰</button>
+  <form class="tdx" id="tdx" hidden>
+    <label>Client ID <input id="tdx-id" autocomplete="off" autocapitalize="off" spellcheck="false" required></label>
+    <label>Client Secret <input id="tdx-secret" type="password" autocomplete="off" required></label>
+    <button type="submit" class="main">儲存並同步</button>
+    <button type="button" id="tdx-clear">清除金鑰</button>
+    <p class="note">到 <a href="https://tdx.transportdata.tw/" target="_blank" rel="noreferrer">TDX 運輸資料流通服務</a>註冊會員，在會員中心的 API 金鑰頁取得。金鑰只存在這個瀏覽器，也只會送到 TDX。同步時每分鐘查詢一次，會計入你的額度。</p>
+  </form>
 </section>
 
 <main class="cols">
@@ -63,7 +68,7 @@ export const VIEW = `
       </div>
       <div class="row">
         <label class="grow">經由（可不填） <input id="c-via" list="stations" autocomplete="off" placeholder="例如 大甲，走海線"></label>
-        <label>發車 <input type="time" id="c-time"></label>
+        <label>發車（留空就是現在） <input type="time" id="c-time"></label>
       </div>
       <div class="row">
         <label>車次 <input id="c-no" maxlength="6" size="6" autocomplete="off"></label>
@@ -87,12 +92,12 @@ export const VIEW = `
       <span id="custom-tools" hidden><button type="button" id="s-all">各站停靠</button> <button type="button" id="s-major">只停大站</button></span>
     </div>
     <ol class="stops" id="stops"></ol>
-    <p class="hint">點站名可跳到該站。<span id="door-hint">開門側沒有公開資料，預設都在左側，點「左」「右」可改。</span></p>
+    <p class="hint">點站名可跳到該站，並改用手動。<span id="door-hint">開門側沒有公開資料，預設都在左側，點「左」「右」可改。</span></p>
   </section>
 
   <section class="set" aria-labelledby="h-set">
     <h2 id="h-set">顯示設定</h2>
-    <label>車廂號 <select id="car"></select></label>
+    <label id="car-wrap">車廂號 <select id="car"></select></label>
     <fieldset id="side-wrap"><legend>面向哪一側的車門</legend>
       <label><input type="radio" name="side" value="L" id="side-L"> 左側，列車往右開</label>
       <label><input type="radio" name="side" value="R" id="side-R"> 右側，列車往左開</label>
@@ -115,7 +120,7 @@ export const VIEW = `
 </section>
 
 <footer>
-  <p>進後台的方式：在看板上長按顯示器 2 秒、按 Shift+S，或開啟網址後面加上 #control 的頁面。這不是密碼，知道方法的人都能進來。</p>
+  <p>進後台的方式：在看板上長按 2 秒、按 Shift+S，或開啟網址後面加上 #control 的頁面。這不是密碼，知道方法的人都能進來。</p>
   <p>在同一個瀏覽器另開一個視窗放看板，這裡的改動會立刻同步過去。</p>
   <p id="source"></p>
   <p>畫面依實車照片與影片重繪，字型用授權開放的點陣字代替，和實車略有不同。</p>

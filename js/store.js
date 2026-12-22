@@ -8,7 +8,8 @@ export const KEY = 'tr-pids-v1';
 export const DEFAULTS = {
   type: 'EMU900',
   version: {},
-  car: { EMU900: 7, EMU3000: 5, EMU800: 8 },
+  mode: 'timetable', // tdx 即時位置 | timetable 依現在時刻對照表定時刻 | manual 手動按下一站
+  car: { EMU900: 7, EMU3000: 5, EMU800: 8, PP: 10, CK: 4, TEMU1000: 8, TEMU2000: 1 },
   side: 'L',
   seat: 'reserved',
   delay: 0,
@@ -16,17 +17,20 @@ export const DEFAULTS = {
   scroll: 1,
   pace: 1,
   approach: 60,
-  speed: 'digest', // digest | 1 | 10 | live
   source: 'real', // real | custom
   train: null, // { n: 車次, date: YYYYMMDD, auto?: 系統代選 }，source 為 real 時有效
-  play: null, // 播放位置，見 engine/playback.js
+  play: null, // 手動模式的位置 { n, ms, wall }，見 engine/playback.js
+  live: null, // 最近一次 TDX 查詢 { no, tried, got, error, report }，見 tdx.js
   doorDefault: 'L',
   doors: {},
-  custom: { from: '新竹', to: '花蓮', via: '', time: '08:00', no: '8888', cls: '1131', skips: [] },
+  custom: { from: '新竹', to: '花蓮', via: '', time: '', no: '8888', cls: '1131', skips: [] },
 };
 
 const isObject = (v) => typeof v === 'object' && v !== null && !Array.isArray(v);
-const PLAY = { n: 'number', k: 'number', ms: 'number', wall: 'number', on: 'boolean' };
+const MODES = ['tdx', 'timetable', 'manual'];
+const PLAY = { n: 'number', ms: 'number', wall: 'number' };
+const LIVE = { no: 'string', tried: 'number' };
+const shaped = (v, shape) => (isObject(v) && Object.entries(shape).every(([k, type]) => typeof v[k] === type) ? v : null);
 
 /** 補齊缺的欄位，丟掉型別不對的。舊版存下的資料也走這裡。 */
 export function clean(saved) {
@@ -34,11 +38,13 @@ export function clean(saved) {
   if (!isObject(saved)) return s;
   for (const key of Object.keys(s)) {
     const [was, now] = [s[key], saved[key]];
-    if (key === 'train') s.train = isObject(now) && typeof now.n === 'string' && typeof now.date === 'string' ? now : null;
-    else if (key === 'play') s.play = isObject(now) && Object.entries(PLAY).every(([k, type]) => typeof now[k] === type) ? now : null;
+    if (key === 'train') s.train = shaped(now, { n: 'string', date: 'string' });
+    else if (key === 'play') s.play = shaped(now, PLAY);
+    else if (key === 'live') s.live = shaped(now, LIVE);
     else if (isObject(was)) s[key] = isObject(now) ? { ...was, ...now } : was;
     else if (typeof now === typeof was) s[key] = now;
   }
+  if (!MODES.includes(s.mode)) s.mode = DEFAULTS.mode;
   if (!Array.isArray(s.custom.skips)) s.custom.skips = [];
   return s;
 }
@@ -85,6 +91,32 @@ export function openStore(onRemote) {
       channel?.postMessage(structuredClone(state));
       clearTimeout(timer);
       timer = setTimeout(write, 200);
+    },
+  };
+}
+
+const TDX_KEY = 'tr-pids-tdx';
+
+/** TDX 金鑰另外存，不跟設定混在一起，也不會隨設定廣播出去。存不了就只在這次有效。 */
+export function openKeys() {
+  let held = null;
+  return {
+    get() {
+      try {
+        held = JSON.parse(localStorage.getItem(TDX_KEY));
+      } catch {
+        /* 沒有儲存空間 */
+      }
+      return shaped(held, { id: 'string', secret: 'string' });
+    },
+    set(pair) {
+      held = pair;
+      try {
+        if (pair) localStorage.setItem(TDX_KEY, JSON.stringify(pair));
+        else localStorage.removeItem(TDX_KEY);
+      } catch {
+        /* 同上 */
+      }
     },
   };
 }

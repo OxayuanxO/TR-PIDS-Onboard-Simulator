@@ -1,15 +1,15 @@
-// 後台：選車型、選車次、排路線、調設定、控制播放。
+// 後台：選車型、選車次、排路線、調設定、決定看板依什麼前進。
 //
 // 這裡不保留任何模擬狀態。所有改動都交給 session，畫面再依 session 重畫，
 // 所以在另一個視窗改設定，這裡也會跟著變。
 
-import { Matrix } from '../led/matrix.js';
-import { Painter } from '../led/painter.js';
-import { DISPLAYS } from '../displays/registry.js';
+import { createScreen } from '../screen.js';
+import { carsOf, DISPLAYS, renderFrame, sampleOf } from '../displays/registry.js';
 import { EVIDENCE, nameOf, transfersOf } from '../displays/common.js';
 import { SEATS } from '../displays/emu3000.js';
 import { hhmm, SERVICES } from '../engine/trip.js';
-import { isoDate, stationNames, taipeiDate } from '../session.js';
+import { isoDate, stationNames, taipeiDate, taipeiSec } from '../session.js';
+import { actionOf, statusOf } from './status.js';
 import { findTrains } from './trains.js';
 import { VIEW } from './view.js';
 
@@ -37,7 +37,7 @@ const loadStyle = () =>
     document.head.append(link);
   });
 
-export async function createControl(session, root, { leave }) {
+export async function createControl(session, root, { leave, keys, sync }) {
   await loadStyle();
   root.innerHTML = VIEW;
   const { state, stations } = session;
@@ -62,36 +62,33 @@ export async function createControl(session, root, { leave }) {
     if (!visible) return;
     const { display, version, trip } = session;
     const type = display.type;
-    const commuter = display.service === 'commuter';
 
     for (const b of $('types').children) b.setAttribute('aria-pressed', b.dataset.type === type);
     when('type', type, () => {
       $('ver').replaceChildren(...display.versions.map((v) => el('option', { value: v.id, textContent: v.name })));
       $('ver').disabled = display.versions.length < 2;
-      $('car').replaceChildren(...Array.from({ length: display.cars }, (_, i) => el('option', { value: i + 1, textContent: `${i + 1} 車` })));
-      $('side-wrap').hidden = !commuter;
+      $('car').replaceChildren(...carsOf(display).map((n) => el('option', { value: n, textContent: `${n} 車` })));
+      $('car-wrap').hidden = !!display.noCar;
+      $('side-wrap').hidden = !display.facing;
       $('seat-wrap').hidden = type !== 'EMU3000';
-      $('class-hint').textContent = commuter
-        ? `官方時刻表只寫「區間車」，沒有註明用哪一型車，所以每班區間車都能套用 ${type}。`
-        : '列出官方資料中由 EMU3000 行駛的自強號。';
+      $('class-hint').textContent = display.facing
+        ? `官方時刻表只寫「區間車」，沒有註明用哪一型車，所以每班區間車都能套用 ${display.name}。`
+        : `只列官方資料中的這個車種（${display.name}）。`;
     });
 
     put('ver', version.id);
     put('car', state.car[type]);
-    for (const id of ['seat', 'delay', 'message', 'scroll', 'pace', 'approach', 'speed']) put(id, state[id]);
+    for (const id of ['seat', 'delay', 'message', 'scroll', 'pace', 'approach']) put(id, state[id]);
+    $('delay').disabled = state.mode === 'tdx'; // 誤點改用 TDX 回報的
     $(`side-${state.side}`).checked = true;
     when('custom', state.custom, () => {
       for (const id of ['from', 'to', 'via', 'time', 'no', 'cls']) put(`c-${id}`, state.custom[id]);
     });
     when('source', state.source, () => showTab(state.source));
 
-    const playing = session.playing();
-    $('play').textContent = playing ? '暫停' : '播放';
-    $('seek').min = session.phases[0].start;
-    $('seek').max = session.phases.at(-1).end - 1;
-
+    renderMode();
     renderTrains();
-    when('stops', [session.trip.number, trip.stops.map((s) => [s.code, s.arr, s.dep, s.door]), session.path, commuter], renderStops);
+    when('stops', [session.trip.number, trip.stops.map((s) => [s.code, s.arr, s.dep, s.door]), session.path, display.doors], renderStops);
     shown = {};
     if (session.fonts) {
       layout();
@@ -100,22 +97,35 @@ export async function createControl(session, root, { leave }) {
   }
   session.onChange(update);
 
-  // ---- 看板預覽與播放列 ----
+  // ---- 看板依什麼前進 ----
 
-  let matrix;
-  let painter;
-  let panelOf;
+  let editing = false; // 正在改金鑰
+  function renderMode() {
+    const { mode } = state;
+    for (const b of $('modes').children) b.setAttribute('aria-pressed', b.dataset.mode === mode);
+    $('manual').hidden = mode !== 'manual';
+    $('thaw').hidden = session.frozenAt === null || mode === 'manual';
+    const saved = !!keys.get();
+    $('tdx').hidden = mode !== 'tdx' || (saved && !editing);
+    $('tdx-edit').hidden = mode !== 'tdx' || !saved || editing;
+    $('tdx-clear').hidden = !saved;
+    renderStatus();
+  }
+  function renderStatus() {
+    const { text, bad } = statusOf(session, !!keys.get());
+    if ($('status').textContent !== text) $('status').textContent = text;
+    $('status').classList.toggle('bad', !!bad);
+  }
+
+  // ---- 看板預覽 ----
+
+  let screen;
   let last = 0;
   let shown = {};
 
   function layout() {
-    const { panel } = session.display;
-    if (panelOf !== panel) {
-      panelOf = panel;
-      matrix = new Matrix(panel.w, panel.h);
-      painter = new Painter($('led-live'), matrix, panel.look);
-    }
-    painter.resize(Math.min($('led-live').parentElement.clientWidth - 24, 1080));
+    if (screen?.unit !== session.unit) screen = createScreen($('led-live'), session.unit);
+    screen.resize(Math.min($('led-live').parentElement.clientWidth - 24, 1080), Math.max(120, Math.min(300, innerHeight * 0.34)));
   }
 
   function frame(now) {
@@ -123,11 +133,12 @@ export async function createControl(session, root, { leave }) {
     requestAnimationFrame(frame);
     if (now - last < 24) return;
     last = now;
-    if (!session.fonts || panelOf !== session.display.panel) return;
-    const { pos, phase, time, ctx, page } = session.render(matrix);
-    painter.paint();
+    if (!session.fonts || screen?.unit !== session.unit) return;
+    const { pos, phase, ctx, page } = session.render(screen.surfaces);
+    screen.paint(ctx);
     if (pos.n !== shown.n) {
       $('phase').textContent = PHASE_TEXT[phase.kind](nameOf(session.trip.stops[phase.i]).zh);
+      $('next').textContent = actionOf(session.upcoming());
       markStops(phase.i);
     }
     if (page !== shown.page) {
@@ -136,8 +147,10 @@ export async function createControl(session, root, { leave }) {
       $('ev').textContent = `依據：${name}`;
       $('ev-note').textContent = page.note ? `${about}。${page.note}` : `${about}。`;
     }
-    if (ctx.clock !== shown.clock) $('clock').textContent = ctx.clock;
-    if (!dragging) $('seek').value = time;
+    if (ctx.clock !== shown.clock) {
+      $('clock').textContent = ctx.clock;
+      renderStatus();
+    }
     shown = { n: pos.n, page, clock: ctx.clock };
   }
 
@@ -183,7 +196,7 @@ export async function createControl(session, root, { leave }) {
     event.preventDefault();
     const next = { ...state.custom };
     for (const id of ['from', 'to', 'via', 'time', 'no', 'cls']) next[id] = $(`c-${id}`).value.trim();
-    next.time ||= '08:00';
+    next.time ||= hhmm(taipeiSec() + 60); // 留空就是馬上出發
     next.no ||= '8888';
     const { path, error, field } = session.planCustom(next);
     $('c-error').hidden = !error;
@@ -218,7 +231,7 @@ export async function createControl(session, root, { leave }) {
     const [a, b] = [trip.stops[0], trip.stops.at(-1)].map((s) => nameOf(s).zh);
     $('trip-title').textContent = `${trip.number} 次${trip.service}，${a}往${b}，停 ${trip.stops.length} 站`;
     $('custom-tools').hidden = !path;
-    const doors = session.display.service === 'commuter'; // 對號車的顯示器沒有開門側
+    const doors = !!session.display.doors;
     for (const id of ['doors', 'door-hint']) $(id).hidden = !doors;
     $('stops').classList.toggle('nodoor', !doors);
     const codes = path ?? trip.stops.map((s) => s.code);
@@ -236,7 +249,7 @@ export async function createControl(session, root, { leave }) {
           box.onchange = () => setSkips(box.checked ? state.custom.skips.filter((c) => c !== code) : [...state.custom.skips, code]);
           name.append(box);
         }
-        const jump = () => session.goto(session.phases.findIndex((p) => p.i === i && p.kind !== 'depart' && (p.kind === 'approach' || i === 0)));
+        const jump = () => session.goto(session.phases.findIndex((p) => p.i === i && (p.kind === 'run' || p.kind === 'origin')));
         name.append(el('button', { type: 'button', className: 'st', disabled: !stop, onclick: jump }, n.zh, el('small', { textContent: n.en })));
         li.append(name);
         if (stop) {
@@ -277,7 +290,7 @@ export async function createControl(session, root, { leave }) {
   }
   function drawGallery() {
     const { display, version, trip, phases } = session;
-    $('about').textContent = `${display.type}，${display.size}。${version.about}`;
+    $('about').textContent = `${display.name}，${display.size}。${version.about}`;
     // 挑一個有轉乘的中間站，才列得出最多種畫面
     const mid = trip.stops.findIndex((s, i) => i > 0 && i < trip.stops.length - 1 && transfersOf(s).length);
     const at = mid > 0 ? mid : 1;
@@ -290,6 +303,7 @@ export async function createControl(session, root, { leave }) {
         from += page.ms;
       }
     });
+    if (version.alert) found.set('alert', { page: version.alert.page, phase: phases[0], n: -1 });
     const jobs = [];
     $('pages').replaceChildren(
       ...[...found.values()].map(({ page, phase, n, from }) => {
@@ -297,22 +311,16 @@ export async function createControl(session, root, { leave }) {
         jobs.push([canvas, page, phase]);
         const grade = el('i', { textContent: EVIDENCE[page.ev][0] });
         grade.dataset.ev = page.ev;
-        const show = () => {
-          session.frozenAt = null;
-          session.goto(n, from + 1, false);
-        };
+        const show = () => n >= 0 && session.goto(n, from + 1);
         return el('li', {}, el('button', { type: 'button', onclick: show }, el('span', { className: 'lcd' }, canvas), el('b', {}, page.label, grade), page.note ? el('small', { textContent: page.note }) : ''));
       }),
     );
     for (const [canvas, page, phase] of jobs) {
-      const m = new Matrix(display.panel.w, display.panel.h);
-      const p = new Painter(canvas, m, display.panel.look);
-      p.resize(canvas.parentElement.clientWidth - 16);
+      const small = createScreen(canvas, session.unit);
+      small.resize(canvas.parentElement.clientWidth - 16);
       const ctx = session.context(phase);
-      page.draw(m, ctx, Math.min(page.ms * 0.5, page.fixed ? 4600 : 2500), 200);
-      m.noClip();
-      display.frame?.(m, ctx, 200);
-      p.paint();
+      renderFrame(small.surfaces, display, ctx, [page], sampleOf(page), 200);
+      small.paint(ctx);
     }
   }
 
@@ -326,7 +334,6 @@ export async function createControl(session, root, { leave }) {
     }
   }
 
-  let dragging = false;
   function bind() {
     $('leave').onclick = leave;
     $('full').onclick = () => {
@@ -341,19 +348,34 @@ export async function createControl(session, root, { leave }) {
     };
     $('ver').onchange = (e) => session.change(() => (state.version[state.type] = e.target.value));
 
-    const step = (d) => session.goto(session.position().n + d);
-    const toggle = () => session.play(!session.playing());
-    $('play').onclick = toggle;
-    $('prev').onclick = () => step(-1);
-    $('next').onclick = () => step(1);
-    $('seek').onpointerdown = () => (dragging = true);
-    $('seek').onchange = () => (dragging = false);
-    $('seek').oninput = (e) => session.seek(Number(e.target.value));
-    addEventListener('pointerup', () => (dragging = false));
-    $('speed').onchange = (e) => {
-      const speed = e.target.value;
-      if (speed === 'live') session.frozenAt = null;
-      session.change(() => (state.speed = speed), speed === 'live' ? { on: true } : {});
+    $('modes').onclick = (e) => {
+      const { mode } = e.target.closest('button')?.dataset ?? {};
+      if (!mode || mode === state.mode) return;
+      editing = false;
+      session.setMode(mode);
+      sync.poll();
+    };
+    $('next').onclick = session.advance;
+    $('prev').onclick = session.back;
+    $('thaw').onclick = session.unfreeze;
+    const edit = (on) => {
+      editing = on;
+      $('tdx-id').value = on ? keys.get()?.id ?? '' : '';
+      $('tdx-secret').value = '';
+      renderMode();
+      if (on) $('tdx-id').focus();
+    };
+    $('tdx-edit').onclick = () => edit(true);
+    $('tdx-clear').onclick = () => {
+      keys.set(null);
+      session.change(() => (state.live = null));
+      edit(false);
+    };
+    $('tdx').onsubmit = (e) => {
+      e.preventDefault();
+      keys.set({ id: $('tdx-id').value.trim(), secret: $('tdx-secret').value.trim() });
+      edit(false);
+      sync.retry();
     };
     $('ev').onclick = () => {
       const note = $('ev-note');
@@ -361,10 +383,9 @@ export async function createControl(session, root, { leave }) {
       $('ev').setAttribute('aria-expanded', !note.hidden);
     };
     document.addEventListener('keydown', (e) => {
-      if (!visible || e.ctrlKey || e.metaKey || e.altKey || e.target.closest?.('input, select, textarea, button')) return;
-      if (e.key === ' ') toggle();
-      else if (e.key === 'ArrowRight') step(1);
-      else if (e.key === 'ArrowLeft') step(-1);
+      if (!visible || state.mode !== 'manual' || e.ctrlKey || e.metaKey || e.altKey || e.target.closest?.('input, select, textarea, button')) return;
+      if (e.key === 'ArrowRight' || e.key === ' ') session.advance();
+      else if (e.key === 'ArrowLeft') session.back();
       else return;
       e.preventDefault();
     });
@@ -393,7 +414,7 @@ export async function createControl(session, root, { leave }) {
       });
     };
 
-    $('car').onchange = (e) => session.change(() => (state.car[state.type] = Number(e.target.value)));
+    $('car').onchange = (e) => session.change(() => (state.car[state.type] = carsOf(session.display)[e.target.selectedIndex]));
     for (const r of document.getElementsByName('side')) r.onchange = () => session.change(() => (state.side = r.value));
     for (const id of ['delay', 'scroll', 'pace', 'approach']) {
       $(id).oninput = ({ target }) => {
@@ -420,7 +441,7 @@ export async function createControl(session, root, { leave }) {
   function fill() {
     $('types').replaceChildren(
       ...DISPLAYS.map((d) => {
-        const b = el('button', { type: 'button', textContent: d.type });
+        const b = el('button', { type: 'button', textContent: d.name });
         b.dataset.type = d.type;
         return b;
       }),

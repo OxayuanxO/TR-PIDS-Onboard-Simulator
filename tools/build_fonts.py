@@ -8,16 +8,20 @@
 來源（授權見 data/fonts/LICENSES.md）：
     unifont-16.0.02.hex.gz    https://unifoundry.com/pub/unifont/
     u_vga16.bdf               Debian console-setup 原始碼 Fonts/bdf/
-    NotoSansTC-Medium.ttf     Google Fonts
-    LiberationSans-Regular.ttf / -Bold.ttf / LiberationMono-Bold.ttf / DejaVuSans.ttf
+    NotoSansTC-Medium.ttf / NotoSerifTC-SemiBold.ttf     Google Fonts
+    LiberationSans-Regular.ttf / -Bold.ttf / LiberationMono-Bold.ttf / LiberationSerif-Bold.ttf
+    DejaVuSans.ttf
+    oled-font-5x7.js          npm 套件 oled-font-5x7
 """
-import argparse, base64, gzip, json, pathlib
+import argparse, base64, gzip, json, pathlib, re
 from PIL import Image, ImageDraw, ImageFont
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 ap = argparse.ArgumentParser()
 ap.add_argument('--src', required=True, type=pathlib.Path)
-SRC = ap.parse_args().src
+ap.add_argument('--only', nargs='*', help='只重建這些字型，例如 --only mini carpp')
+args = ap.parse_args()
+SRC = args.src
 OUT = ROOT / 'data' / 'fonts'
 OUT.mkdir(parents=True, exist_ok=True)
 
@@ -47,7 +51,11 @@ def pack(rows, w):
 
 
 def save(name, h, glyphs, note):
-    """glyphs: {char: (width, [row ints])}"""
+    """glyphs: {char: (width, [row ints])}，或回傳它的函式（大字庫要跑十幾秒，用不到就不算）"""
+    if args.only and name not in args.only:
+        return
+    if callable(glyphs):
+        glyphs = glyphs()
     chars = list(glyphs)
     widths = [glyphs[c][0] for c in chars]
     same = len(set(widths)) == 1
@@ -147,7 +155,7 @@ save('car8', 24, hinted('LiberationSans-Regular.ttf', 25, 24, 21, DIG), 'EMU800 
 save('clock', 14, hinted('DejaVuSans.ttf', 18, 14, 13, DIG + [':']), 'DejaVu Sans 18px')
 
 # --- 24 點（EMU3000） ----------------------------------------------------
-save('zh24', 24, sampled('NotoSansTC-Medium.ttf', 24, 24, 24, 21, zh_chars, cut=0.46), 'Noto Sans TC Medium 24px')
+save('zh24', 24, lambda: sampled('NotoSansTC-Medium.ttf', 24, 24, 24, 21, zh_chars, cut=0.46), 'Noto Sans TC Medium 24px')
 en24 = sampled('LiberationMono-Bold.ttf', 22, 12, 24, 19, ASCII, sx=20 / 22, cut=0.62)
 
 
@@ -163,3 +171,53 @@ def hollow(rows, w):
 
 en24['0'] = (12, hollow(en24['0'][1], 12))
 save('en24', 24, en24, 'Liberation Mono Bold 22px，字寬 12')
+
+# --- 24 點明體（TEMU1000 單列大字） ----------------------------------------
+
+
+def ming(ttf, size, w, h, baseline, chars, sx=1.0, cut=0.5):
+    """明體的橫筆比一點還細，直接取樣會斷掉。落在兩列之間的橫筆，歸到比較濃的那一列。"""
+    K = 8
+    f = ImageFont.truetype(str(SRC / ttf), size * K)
+    out = {}
+    for c in chars:
+        adv = f.getlength(c) / K
+        k = min(sx, (w - 0.5) / adv) if adv * sx > w else sx
+        big = Image.new('L', (round(w / k * K), h * K))
+        ImageDraw.Draw(big).text(((w / k - adv) / 2 * K, baseline * K), c, font=f, fill=255, anchor='ls')
+        small = big.resize((w, h), Image.BOX)
+        v = [[small.getpixel((x, y)) / 255 for x in range(w)] for y in range(h)]
+        lit = [[v[y][x] >= cut for x in range(w)] for y in range(h)]
+        for y in range(h - 1):
+            for x in range(w):
+                a, b = v[y][x], v[y + 1][x]
+                above = y > 0 and v[y - 1][x] >= cut
+                below = y + 2 < h and v[y + 2][x] >= cut
+                if a < cut and b < cut and not above and not below and a + b >= cut + 0.06:
+                    lit[y if a >= b else y + 1][x] = True
+        out[c] = (w, [sum(1 << (w - 1 - x) for x in range(w) if row[x]) for row in lit])
+    return out
+
+
+save('ming24', 24, lambda: ming('NotoSerifTC-SemiBold.ttf', 24, 24, 24, 21, zh_chars, cut=0.5), 'Noto Serif TC SemiBold 24px')
+save('mingen24', 24, ming('LiberationSerif-Bold.ttf', 27, 12, 24, 20, ASCII, sx=0.8, cut=0.5), 'Liberation Serif Bold 27px，壓成 12 點寬')
+
+# --- 小字與車廂號 --------------------------------------------------------
+
+mini = {}
+for line in (SRC / 'oled-font-5x7.js').read_text('utf-8').splitlines():
+    # 每行是五個直行的位元，註解寫著是哪個字
+    m = re.match(r'\s*((?:0x[0-9A-Fa-f]{2},?\s*){5})//\s*(\S+)', line)
+    if not m:
+        continue
+    c = {'(space)': ' ', '"\\"': '\\'}.get(m[2], m[2])
+    if c not in ASCII:
+        continue
+    five = [int(v, 16) for v in re.findall(r'0x(..)', m[1])]
+    # 5×7 的字放在 8×8 的格子裡，左邊空一點
+    mini[c] = (8, [sum((five[x] >> y & 1) << (6 - x) for x in range(5)) for y in range(8)])
+mini['~'] = (8, [0, 0, 0x34, 0x58, 0, 0, 0, 0])  # 來源沒有這個字
+assert sorted(mini) == ASCII
+save('mini', 8, mini, 'oled-font-5x7 by Suz Hinton')
+
+save('carpp', 16, sampled('DejaVuSans.ttf', 19, 12, 16, 15, '0123456789AB', cut=0.46, center=True), 'DejaVu Sans')
