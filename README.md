@@ -104,4 +104,9 @@ EMU3000 的自由座車廂也出自這份資料的備註欄，連假暫停自由
 | `js/displays/` | 各車型的畫面 |
 | `tools/` | 抓時刻表、產生字型、本機伺服器 |
 
-點陣字型的來源與授權見 [data/fonts/LICENSES.md](data/fonts/LICENSES.md)。
+## 授權
+
+程式碼與文件採 [MIT 授權](LICENSE)。下列內容不在 MIT 範圍內，各依原本的授權：
+
+- `data/fonts/` 的點陣字型：見 [data/fonts/LICENSES.md](data/fonts/LICENSES.md)，多數是 SIL OFL 1.1。
+- `data/timetable.json`、`data/stations.json`：整理自[台鐵開放資料](https://ods.railway.gov.tw/)，使用時須註明出處。

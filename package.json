@@ -2,6 +2,7 @@
   "name": "tr-pids-onboard-simulator",
   "version": "0.2.0",
   "private": true,
+  "license": "MIT",
   "type": "module",
   "description": "台鐵各車種車廂內顯示器（PIDS）模擬器",
   "scripts": {
