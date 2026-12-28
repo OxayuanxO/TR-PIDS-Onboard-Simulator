@@ -170,14 +170,16 @@ test('EMU3000 進站：中英文都只有站名閃爍，前面的字和時鐘不
     return x;
   };
   const [on, off] = [2100, 2800];
-  // 「下一站：」4 個全形字 96 點，「Next: 」6 個半形字 72 點
-  for (const [label, lead] of [['下一站，站名閃爍', 96], ['下一站（英文），站名閃爍', 72]]) {
-    assert.ok(right('approach', label, on) > 66 + lead, label);
-    const dark = right('approach', label, off);
-    assert.ok(dark >= 66 && dark < 66 + lead, `${label} ${dark}`);
-    assert.ok(colors(s.paint('approach', '桃園', label, off), 248, 288, 0, 16).length);
-  }
-  assert.ok(right('approach', '即將到站（英文）', off) < right('approach', '即將到站（英文）', on));
+  const [zh, en] = ['本站，站名閃爍', '本站（英文），站名閃爍'];
+  assert.ok(right('approach', zh, on) > 66 + 72); // 「本站：」3 個全形字 72 點
+  const dark = right('approach', zh, off);
+  assert.ok(dark >= 66 && dark < 66 + 72, `${dark}`);
+  assert.ok(colors(s.paint('approach', '桃園', zh, off), 248, 288, 0, 16).length);
+  assert.ok(right('approach', en, off) < right('approach', en, on));
+  // 進站時是本站，不會再出現下一站；帶「下一站」的轉乘句在行駛中播
+  const list = (kind) => s.phases.filter((p) => p.kind === kind).map((p) => s.plan(p).pages.map((x) => x.label));
+  for (const labels of list('approach')) assert.deepEqual(labels, [zh, en]);
+  assert.ok(list('run').some((labels) => labels.includes('轉乘提醒')));
   for (const [kind, label] of [['run', '下一站'], ['run', '下一站（英文）'], ['stop', '本站']]) assert.equal(right(kind, label, on), right(kind, label, off));
 });
 

@@ -126,15 +126,14 @@ function plan(ctx) {
     still(ctx, `下一站：${n.zh}`, { label: '下一站', ev: 'A' }),
     still(ctx, `Next: ${n.en}`, { label: '下一站（英文）', ev: 'A' }),
   ];
-  // 進站時只有站名閃爍，中英文都是
-  const flash = '畫面是實車的，站名閃爍出自搭乘者的紀錄，閃多快是估的。';
+  // 進站時已經改成本站，只有站名閃爍，中英文都是
+  const flash = '進站時顯示本站、站名閃爍，出自搭乘者的紀錄；閃多快是估的。';
   const arriving = [
-    still(ctx, `下一站：${n.zh}`, { label: '下一站，站名閃爍', ev: 'A', note: flash }, '下一站：'),
-    still(ctx, `Next: ${n.en}`, { label: '下一站（英文），站名閃爍', ev: 'A', note: flash }, 'Next: '),
+    still(ctx, `本站：${n.zh}`, { label: '本站，站名閃爍', ev: 'B', note: flash }, '本站：'),
     scroll(
       ctx,
       `Arrival: ${n.en}`,
-      { label: '即將到站（英文）', ev: 'A', sample: 1400, note: '實車拍到「…rival: Chiayi」和時鐘，前面有沒有其他字、中文怎麼寫都還沒看到。' },
+      { label: '本站（英文），站名閃爍', ev: 'A', sample: 1400, note: '實車進站時拍到「…rival: Chiayi」和時鐘，前面有沒有其他字還沒看到。' },
       CLOCK,
       'Arrival: ',
     ),
@@ -160,9 +159,9 @@ function plan(ctx) {
     case 'depart':
       return next;
     case 'run':
-      return [...info, ...late, ...next, ...n1, ...speed(ctx), ...next, ...n2];
+      return [...change, ...info, ...late, ...next, ...n1, ...speed(ctx), ...next, ...n2]; // 5143 次拍到先轉乘、再列車資訊
     case 'approach':
-      return [...arriving, ...change];
+      return arriving;
     case 'stop':
       return [...here, ...doors];
     default:
