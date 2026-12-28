@@ -58,30 +58,33 @@ function clock(m, ctx, at) {
   m.text(f, min, 272, 0, WHITE);
 }
 
-/** 短句直接換字，右上角留時鐘；太長的站名改用捲動，時鐘還在 */
-function still(ctx, text, meta) {
+/**
+ * 短句直接換字，右上角留時鐘；太長的站名改用捲動，時鐘還在。
+ * lead 是站名前面的字：給了就只有站名閃爍，前面的字一直亮著。
+ */
+function still(ctx, text, meta, lead) {
   const f = main(ctx);
-  if (X0 + measure(f, text) > CLOCK) return scroll(ctx, text, meta, CLOCK);
+  if (X0 + measure(f, text) > CLOCK) return scroll(ctx, text, meta, CLOCK, lead);
   return {
     ms: 6000,
     ...meta,
     draw(m, c, pt, at) {
       m.clip(X0, 0, CLOCK, 32);
-      m.text(f, text, X0, 5, WHITE);
+      m.text(f, lead && !blink(pt) ? lead : text, X0, 5, WHITE);
       m.noClip();
       clock(m, c, at);
     },
   };
 }
 
-function scroll(ctx, text, meta, right = W) {
-  const tk = ticker(main(ctx), text, X0, right, SPEED * ctx.cfg.scroll);
+function scroll(ctx, text, meta, right = W, lead = '') {
+  const [tk, dark] = [text, lead].map((t) => ticker(main(ctx), t, X0, right, SPEED * ctx.cfg.scroll));
   return {
     ...meta,
     ms: tk.ms,
     fixed: true,
     draw(m, c, pt, at) {
-      tk.draw(m, 5, pt, WHITE);
+      (lead && !blink(pt) ? dark : tk).draw(m, 5, pt, WHITE);
       if (right < W) clock(m, c, at);
     },
   };
@@ -123,12 +126,19 @@ function plan(ctx) {
     still(ctx, `下一站：${n.zh}`, { label: '下一站', ev: 'A' }),
     still(ctx, `Next: ${n.en}`, { label: '下一站（英文）', ev: 'A' }),
   ];
-  const arrival = scroll(
-    ctx,
-    `Arrival: ${n.en}`,
-    { label: '即將到站（英文）', ev: 'A', note: '實車拍到「…rival: Chiayi」和時鐘，前面有沒有其他字、中文怎麼寫都還沒看到。' },
-    CLOCK,
-  );
+  // 進站時只有站名閃爍，中英文都是
+  const flash = '畫面是實車的，站名閃爍出自搭乘者的紀錄，閃多快是估的。';
+  const arriving = [
+    still(ctx, `下一站：${n.zh}`, { label: '下一站，站名閃爍', ev: 'A', note: flash }, '下一站：'),
+    still(ctx, `Next: ${n.en}`, { label: '下一站（英文），站名閃爍', ev: 'A', note: flash }, 'Next: '),
+    scroll(
+      ctx,
+      `Arrival: ${n.en}`,
+      { label: '即將到站（英文）', ev: 'A', sample: 1400, note: '實車拍到「…rival: Chiayi」和時鐘，前面有沒有其他字、中文怎麼寫都還沒看到。' },
+      CLOCK,
+      'Arrival: ',
+    ),
+  ];
   const infoNote = '句子由不同班次拍到的片段接成；括號內是表定到達時刻，和官方資料核對過。';
   const info = [
     scroll(ctx, expressInfo(ctx, 'zh'), { label: '列車資訊與停靠站', ev: 'A', note: infoNote }),
@@ -152,7 +162,7 @@ function plan(ctx) {
     case 'run':
       return [...info, ...late, ...next, ...n1, ...speed(ctx), ...next, ...n2];
     case 'approach':
-      return [...next, arrival, ...change];
+      return [...arriving, ...change];
     case 'stop':
       return [...here, ...doors];
     default:
@@ -176,7 +186,7 @@ export const EMU3000 = {
     {
       id: 'current',
       name: '現行版',
-      about: '沒有三站圖，也沒有看到開門方向，資訊幾乎都靠跑馬燈。左邊白框是座席種類，依車廂自動換：3、7 車多功能，6 車商務艙，自由座照官方備註，它的英文是推測。車廂號印在面板旁的飾板上，不是顯示出來的，所以畫面裡看不到。',
+      about: '沒有三站圖，也沒有看到開門方向，資訊幾乎都靠跑馬燈。進站時站名會閃爍。左邊白框是座席種類，依車廂自動換：3、7 車多功能，6 車商務艙，自由座照官方備註，它的英文是推測。車廂號印在面板旁的飾板上，不是顯示出來的，所以畫面裡看不到。',
       plan,
     },
   ],

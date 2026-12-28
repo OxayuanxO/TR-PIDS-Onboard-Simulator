@@ -160,6 +160,27 @@ test('EMU3000 座席框：3、7 車多功能，6 車商務艙，自由座照官�
   assert.equal(await box({ car: 3, box: R }), all[0]);
 });
 
+test('EMU3000 進站：中英文都只有站名閃爍，前面的字和時鐘不動；行駛中和停站不閃', async () => {
+  const s = await scene('EMU3000', '285');
+  // 主文字區亮著的最右邊一點，用來看站名在不在
+  const right = (kind, label, ms) => {
+    const m = s.paint(kind, '桃園', label, ms);
+    let x = 246;
+    while (--x >= 66 && !Array.from({ length: 32 }, (_, y) => m.lit(x, y)).some(Boolean));
+    return x;
+  };
+  const [on, off] = [2100, 2800];
+  // 「下一站：」4 個全形字 96 點，「Next: 」6 個半形字 72 點
+  for (const [label, lead] of [['下一站，站名閃爍', 96], ['下一站（英文），站名閃爍', 72]]) {
+    assert.ok(right('approach', label, on) > 66 + lead, label);
+    const dark = right('approach', label, off);
+    assert.ok(dark >= 66 && dark < 66 + lead, `${label} ${dark}`);
+    assert.ok(colors(s.paint('approach', '桃園', label, off), 248, 288, 0, 16).length);
+  }
+  assert.ok(right('approach', '即將到站（英文）', off) < right('approach', '即將到站（英文）', on));
+  for (const [kind, label] of [['run', '下一站'], ['run', '下一站（英文）'], ['stop', '本站']]) assert.equal(right(kind, label, on), right(kind, label, off));
+});
+
 test('EMU3000 座席框：換語言時舊的往上捲出去，新的從下面跟上來', async () => {
   const s = await scene('EMU3000', '285');
   const at = (ms) => s.paint('stop', null, '本站', ms).dump().split('\n').map((r) => r.slice(0, 64));
